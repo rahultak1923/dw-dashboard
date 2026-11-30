@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All Offer Letters — InvoiceFlow.pro</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+        <div>
+          <h2 class="card-title">All Offer Letters</h2>
+          <p class="card-subtitle" style="margin-bottom:0;">All saved candidate offers with direct WhatsApp pre-filled chat and printable PDF</p>
+        </div>
+        <div class="filter-bar">
+          <button type="button" class="chip-btn active" onclick="setOfferStatus('All', this)">All</button>
+          <button type="button" class="chip-btn" onclick="setOfferStatus('Sent', this)">Sent</button>
+          <button type="button" class="chip-btn" onclick="setOfferStatus('Accepted', this)">Accepted</button>
+          <input type="text" id="offerSearch" class="input" style="max-width:220px;" placeholder="Search candidate or role..." oninput="renderOffers()" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadOffers()">↻ Sync</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>OFFER #</th>
+              <th>CANDIDATE &amp; WHATSAPP</th>
+              <th>ROLE &amp; CTC</th>
+              <th>JOINING DATE</th>
+              <th>STATUS</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="offersBody">
+            <tr><td colspan="6">Loading offer letters from Google Sheets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Printable Offer Letter Modal -->
+    <div id="offerPdfModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.45);z-index:200;padding:18px;overflow:auto;">
+      <div class="card" style="max-width:720px;margin:20px auto;">
+        <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="color:var(--navy);">Printable Offer Letter</strong>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm" onclick="window.print()">Download / Print PDF</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeOfferModal()">Close</button>
+          </div>
+        </div>
+        <div id="offerPdfSheet" class="a4-sheet"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    (function () {
+      const cfg = window.APP_CONFIG || {};
+      window.initLayout('offers', 'All Offer Letters', 'View generated offer letters, open WhatsApp directly, or print PDFs');
+
+      let offers = [];
+      let statusFilter = 'All';
+
+      window.setOfferStatus = function (st, btn) {
+        statusFilter = st;
+        document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderOffers();
+      };
+
+      window.renderOffers = function () {
+        const q = (document.getElementById('offerSearch').value || '').toLowerCase().trim();
+        const filtered = offers.filter(o => {
+          const st = String(o.status || 'Sent');
+          if (statusFilter !== 'All' && st.toLowerCase() !== statusFilter.toLowerCase()) return false;
+          if (!q) return true;
+          return String(o.offerNo || '').toLowerCase().includes(q) ||
+                 String(o.candidateName || '').toLowerCase().includes(q) ||
+                 String(o.role || '').toLowerCase().includes(q) ||
+                 String(o.phone || '').toLowerCase().includes(q);
+        });
+
+        const tbody = document.getElementById('offersBody');
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No offer letters found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(o => {
+          const st = String(o.status || 'Sent');
+          const cls = st.toLowerCase() === 'accepted' ? 'badge-accepted' : 'badge-sent';
+          return `
+            <tr>
+              <td><strong style="color:var(--navy);">${o.offerNo || o.id}</strong></td>
+              <td>
+                <strong>${o.candidateName || '-'}</strong>
+                ${o.phone ? `<br><span style="font-size:11px;color:#15803d;">📱 ${o.phone}</span>` : ''}
+              </td>
+              <td>
+                <strong>${o.role || '-'}</strong><br>
+                <span style="font-size:11px;color:var(--text-light);">${window.formatINR(o.monthlyCtc)}/mo</span>
+              </td>
+              <td>${o.joiningDate || '-'}</td>
+              <td><span class="badge ${cls}">${st}</span></td>
+              <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-pdf-outline btn-sm" onclick="openOfferPdf('${o.id}')">Download PDF</button>
+                  <button type="button" class="btn btn-wa-outline btn-sm" onclick="sendOfferWhatsApp('${o.id}')">WhatsApp</button>
+                  ${st.toLowerCase() !== 'accepted' ? `<button type="button" class="btn btn-sm" onclick="markOfferAccepted('${o.id}')">✓ Accept</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      };
+
+      window.sendOfferWhatsApp = function (id) {
+        const o = offers.find(x => String(x.id) === String(id) || String(x.offerNo) === String(id));
+        if (!o) return;
+        const company = cfg.companyName || 'Digital Whopper';
+        const msg = [
+          `Hello ${o.candidateName || 'Candidate'},`,
+          `Offer Letter *${o.offerNo || o.id}* from *${company}* for *${o.role}*.`,
+          `Monthly CTC: *${window.formatINR(o.monthlyCtc)}* | Joining: *${o.joiningDate || 'TBD'}*`
+        ].join('\n');
+        window.openWhatsAppDirect(o.phone, msg);
+      };
+
+      window.markOfferAccepted = async function (id) {
+        const o = offers.find(x => String(x.id) === String(id) || String(x.offerNo) === String(id));
+        if (!o) return;
+        const res = await window.sheetPost('updateOfferStatus', { id: o.id, offerNo: o.offerNo, status: 'Accepted' }, 'Updating offer status...');
+        if (res && res.ok) {
+          o.status = 'Accepted';
+          window.showToast('Offer marked as Accepted');
+          renderOffers();
+        }
+      };
+
+      window.openOfferPdf = function (id) {
+        const o = offers.find(x => String(x.id) === String(id) || String(x.offerNo) === String(id));
+        if (!o) return;
+        const company = cfg.companyName || 'Digital Whopper';
+        document.getElementById('offerPdfSheet').innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:7px;">
+                <span class="a4-brand-badge">${(cfg.admin && cfg.admin.initials) || 'DW'}</span>
+                <strong style="font-size:14px;">${company}</strong>
+              </div>
+              <div style="font-size:11px;color:var(--text-light);margin-top:4px;">${cfg.companyAddress || ''}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:700;color:var(--navy);">OFFER LETTER</div>
+              <div><strong>${o.offerNo || o.id}</strong></div>
+              <div style="font-size:11px;color:var(--text-light);">Joining: ${o.joiningDate || '-'}</div>
+            </div>
+          </div>
+          <p>Dear <strong>${o.candidateName || 'Candidate'}</strong>,</p>
+          <p>We are pleased to offer you the role of <strong>${o.role}</strong> at <strong>${company}</strong> (${o.workLocation || 'Jaipur'}).</p>
+          <table style="margin:12px 0;">
+            <tbody>
+              <tr><th>Monthly CTC</th><td><strong>${window.formatINR(o.monthlyCtc)}</strong></td></tr>
+              <tr><th>Annual CTC</th><td><strong>${window.formatINR(o.annualCtc)}</strong></td></tr>
+              <tr><th>Joining Date</th><td>${o.joiningDate || '-'}</td></tr>
+              <tr><th>Probation / Notice</th><td>${o.probation || '-'} / ${o.noticePeriod || '-'}</td></tr>
+            </tbody>
+          </table>
+          ${o.customNote ? `<p style="font-size:12px;color:var(--text-muted);">${o.customNote}</p>` : ''}
+        `;
+        document.getElementById('offerPdfModal').style.display = 'block';
+      };
+
+      window.closeOfferModal = function () {
+        document.getElementById('offerPdfModal').style.display = 'none';
+      };
+
+      window.loadOffers = async function () {
+        const data = await window.sheetGetAll('Syncing offer letters with Google Sheets...');
+        offers = (data.offers || []).slice().reverse();
+        renderOffers();
+      };
+
+      window.loadOffers();
+    })();
+  </script>
+</body>
+</html>

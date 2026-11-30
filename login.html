@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — InvoiceFlow Pro</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <style>
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg-page);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow-md);
+    }
+    .login-error {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .login-error.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand-box" style="padding-left:0;padding-right:0;">
+        <div class="brand-badge">IF</div>
+        <div>
+          <div class="brand-title">InvoiceFlow Pro</div>
+          <div class="brand-sub">Admin CRM Access</div>
+        </div>
+      </div>
+
+      <h2 class="card-title" style="margin-top:14px;">Sign In</h2>
+      <div id="loginError" class="login-error">Invalid admin username or password.</div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="username">Admin Username</label>
+          <input type="text" id="username" class="input" placeholder="Enter username" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="input" placeholder="Enter password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn" style="width:100%;margin-top:6px;">Login to CRM</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script>
+    (function () {
+      const cfg = window.APP_CONFIG || {};
+      if (localStorage.getItem(cfg.authKey) === 'true') {
+        window.location.replace('dashboard.html');
+        return;
+      }
+
+      document.getElementById('loginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const u = document.getElementById('username').value.trim();
+        const p = document.getElementById('password').value;
+        const errEl = document.getElementById('loginError');
+
+        const validUser = (cfg.admin && cfg.admin.username) || 'admin';
+        const validPass = (cfg.admin && cfg.admin.password) || '';
+
+        if (u === validUser && p === validPass) {
+          localStorage.setItem(cfg.authKey, 'true');
+          window.location.replace('index.html');
+        } else {
+          errEl.classList.add('show');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

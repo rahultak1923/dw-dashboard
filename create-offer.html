@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generate Offer Letter — InvoiceFlow.pro</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <div class="two-col-builder">
+      <!-- Left Form Card -->
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;">
+          <h2 class="card-title" style="margin:0;">Generate Offer Letter</h2>
+          <span class="badge" style="background:var(--navy-soft);color:var(--navy);">HR Letterhead</span>
+        </div>
+        <p class="card-subtitle">Create candidate offer letters, preview A4 format, save to Sheet &amp; send on WhatsApp</p>
+
+        <form id="offerForm">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="offerNo">Offer Reference No.</label>
+              <input type="text" id="offerNo" class="input" required oninput="renderOfferPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="candidateName">Candidate Full Name *</label>
+              <input type="text" id="candidateName" class="input" placeholder="e.g. Rohan Sharma" required oninput="renderOfferPreview()" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="candidatePhone">WhatsApp Number *</label>
+              <input type="tel" id="candidatePhone" class="input" placeholder="+91 98290 00000" required oninput="renderOfferPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="candidateEmail">Candidate Email</label>
+              <input type="email" id="candidateEmail" class="input" placeholder="candidate@example.com" oninput="renderOfferPreview()" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="roleSelect">Role / Designation</label>
+              <select id="roleSelect" class="select" onchange="toggleCustomRole()">
+                <option value="Full-Stack Web Developer">Full-Stack Web Developer</option>
+                <option value="Senior Video Editor">Senior Video Editor</option>
+                <option value="Performance Marketer">Performance Marketer</option>
+                <option value="SEO &amp; Content Specialist">SEO &amp; Content Specialist</option>
+                <option value="Custom">Custom Role...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="customRole">Custom Role Title</label>
+              <input type="text" id="customRole" class="input" placeholder="Enter role title" disabled oninput="renderOfferPreview()" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="monthlyCtc">Monthly CTC (₹) *</label>
+              <input type="number" id="monthlyCtc" class="input" min="0" value="30000" required oninput="renderOfferPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="joiningDate">Joining Date *</label>
+              <input type="date" id="joiningDate" class="input" required onchange="renderOfferPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="workLocation">Work Location</label>
+              <input type="text" id="workLocation" class="input" value="Malviya Nagar, Jaipur" oninput="renderOfferPreview()" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="probation">Probation Period</label>
+              <input type="text" id="probation" class="input" value="3 Months" oninput="renderOfferPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="noticePeriod">Notice Period</label>
+              <input type="text" id="noticePeriod" class="input" value="30 Days" oninput="renderOfferPreview()" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="customNote">Additional Terms / Joining Instructions</label>
+            <textarea id="customNote" class="textarea" rows="2" oninput="renderOfferPreview()">Please carry government ID proof, academic certificates, and bank passbook/cancelled cheque on joining day.</textarea>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-pdf-outline" onclick="window.print()">Download PDF</button>
+            <button type="button" class="btn btn-wa" onclick="saveAndSendWhatsApp()">Save &amp; Open WhatsApp</button>
+            <button type="submit" class="btn" style="margin-left:auto;">✓ Save Offer Letter</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right Preview -->
+      <div class="card">
+        <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:11px;color:var(--text-light);">
+          <span>📄 Printable A4 Offer Letter</span>
+          <span>100% Scale</span>
+        </div>
+        <div class="a4-sheet" id="offerSheetPreview"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    (function () {
+      const cfg = window.APP_CONFIG || {};
+      window.initLayout('create-offer', 'Generate Offer Letter', 'Create HR offer letters, save to Google Sheets, and dispatch directly on WhatsApp');
+
+      function defaultJoinDate() {
+        const d = new Date();
+        d.setDate(d.getDate() + 5);
+        return d.toISOString().slice(0, 10);
+      }
+
+      document.getElementById('offerNo').value = 'OFR-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random() * 900));
+      document.getElementById('joiningDate').value = defaultJoinDate();
+
+      window.toggleCustomRole = function () {
+        const sel = document.getElementById('roleSelect').value;
+        const inp = document.getElementById('customRole');
+        inp.disabled = sel !== 'Custom';
+        if (sel !== 'Custom') inp.value = '';
+        renderOfferPreview();
+      };
+
+      function resolveRole() {
+        const sel = document.getElementById('roleSelect').value;
+        if (sel === 'Custom') {
+          return (document.getElementById('customRole').value || '').trim() || 'Team Member';
+        }
+        return sel;
+      }
+
+      function collectOfferPayload() {
+        const monthly = Number(document.getElementById('monthlyCtc').value || 0);
+        return {
+          id: 'OFR-ID-' + Date.now(),
+          offerNo: document.getElementById('offerNo').value.trim(),
+          candidateName: document.getElementById('candidateName').value.trim(),
+          phone: document.getElementById('candidatePhone').value.trim(),
+          email: document.getElementById('candidateEmail').value.trim(),
+          role: resolveRole(),
+          monthlyCtc: monthly,
+          annualCtc: monthly * 12,
+          joiningDate: document.getElementById('joiningDate').value,
+          workLocation: document.getElementById('workLocation').value.trim(),
+          probation: document.getElementById('probation').value.trim(),
+          noticePeriod: document.getElementById('noticePeriod').value.trim(),
+          status: 'Sent',
+          customNote: document.getElementById('customNote').value.trim(),
+          createdAt: new Date().toISOString()
+        };
+      }
+
+      window.renderOfferPreview = function () {
+        const d = collectOfferPayload();
+        const company = cfg.companyName || 'Digital Whopper';
+        document.getElementById('offerSheetPreview').innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:7px;">
+                <span class="a4-brand-badge">${(cfg.admin && cfg.admin.initials) || 'DW'}</span>
+                <strong style="font-size:13px;">${company}</strong>
+              </div>
+              <div style="font-size:10px;color:var(--text-light);margin-top:4px;max-width:190px;">${cfg.companyAddress || ''}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.05em;color:var(--navy);">OFFER LETTER</div>
+              <div style="font-weight:700;font-size:12px;margin-top:2px;">${d.offerNo || 'OFR-NEW'}</div>
+              <div style="font-size:10px;color:var(--text-light);">Joining: ${d.joiningDate || '-'}</div>
+            </div>
+          </div>
+
+          <p style="margin:0 0 8px;">Dear <strong>${d.candidateName || 'Candidate'}</strong> ${d.phone ? `<span style="color:#15803d;font-size:11px;">(${d.phone})</span>` : ''},</p>
+          <p style="margin:0 0 10px;color:var(--text-muted);">
+            We are pleased to extend an offer for the position of <strong style="color:var(--text-main);">${d.role}</strong> with
+            <strong style="color:var(--text-main);">${company}</strong> (${d.workLocation || 'Jaipur'}).
+          </p>
+
+          <table style="margin-bottom:12px;font-size:11px;">
+            <tbody>
+              <tr><th style="padding:6px 8px;">DESIGNATION</th><td style="padding:6px 8px;"><strong>${d.role}</strong></td></tr>
+              <tr><th style="padding:6px 8px;">MONTHLY CTC</th><td style="padding:6px 8px;"><strong>${window.formatINR(d.monthlyCtc)} / month</strong></td></tr>
+              <tr><th style="padding:6px 8px;">ANNUAL CTC</th><td style="padding:6px 8px;"><strong>${window.formatINR(d.annualCtc)} / annum</strong></td></tr>
+              <tr><th style="padding:6px 8px;">JOINING DATE</th><td style="padding:6px 8px;">${d.joiningDate || '-'}</td></tr>
+              <tr><th style="padding:6px 8px;">PROBATION / NOTICE</th><td style="padding:6px 8px;">${d.probation || '-'} / ${d.noticePeriod || '-'}</td></tr>
+            </tbody>
+          </table>
+
+          ${d.customNote ? `<p style="margin:0 0 10px;font-size:11px;color:var(--text-muted);">${d.customNote}</p>` : ''}
+          <p style="margin:12px 0 0;">Sincerely,<br><strong>${company} — HR Team</strong></p>
+        `;
+      };
+
+      async function persistOffer() {
+        const payload = collectOfferPayload();
+        const res = await window.sheetPost('addOffer', payload, 'Saving offer letter to Google Sheets...');
+        if (res && res.ok) {
+          window.showToast('Offer letter saved to Google Sheets!');
+          return payload;
+        }
+        return null;
+      }
+
+      document.getElementById('offerForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const saved = await persistOffer();
+        if (saved) {
+          setTimeout(() => { window.location.href = 'offers.html'; }, 600);
+        }
+      });
+
+      window.saveAndSendWhatsApp = async function () {
+        const saved = await persistOffer();
+        if (!saved) return;
+        const company = cfg.companyName || 'Digital Whopper';
+        const msg = [
+          `Hello ${saved.candidateName || 'Candidate'},`,
+          `Congratulations! *${company}* has issued Offer Letter *${saved.offerNo}* for *${saved.role}*.`,
+          `Monthly CTC: *${window.formatINR(saved.monthlyCtc)}* (${window.formatINR(saved.annualCtc)}/yr)`,
+          `Joining Date: *${saved.joiningDate}*`,
+          `Location: *${saved.workLocation}*`
+        ].join('\n');
+        window.openWhatsAppDirect(saved.phone, msg);
+      };
+
+      renderOfferPreview();
+    })();
+  </script>
+</body>
+</html>
