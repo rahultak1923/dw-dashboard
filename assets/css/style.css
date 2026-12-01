@@ -39,11 +39,36 @@ html, body {
   overflow-x: hidden;
 }
 
-/* App Shell */
+/* App Shell & Collapsible Sidebar */
 .app-shell {
   display: flex;
   min-height: 100vh;
   width: 100%;
+}
+
+.app-shell.sidebar-collapsed .sidebar {
+  display: none;
+}
+
+.app-shell.sidebar-collapsed .two-col-builder {
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+}
+
+.sidebar-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-input);
+  background: #ffffff;
+  color: var(--navy);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--navy-soft);
 }
 
 /* Left Sidebar */
@@ -179,7 +204,6 @@ html, body {
   flex-shrink: 0;
 }
 
-/* Cloud Sync Sidebar Card */
 .sidebar-footer {
   display: flex;
   flex-direction: column;
@@ -640,17 +664,6 @@ tr:last-child td {
   margin-bottom: 8px;
 }
 
-/* A4 Preview */
-.a4-sheet {
-  background: #ffffff;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 18px;
-  font-size: 12px;
-  line-height: 1.45;
-  box-shadow: var(--shadow-sm);
-}
-
 .a4-brand-badge {
   width: 28px;
   height: 28px;
@@ -661,6 +674,202 @@ tr:last-child td {
   place-items: center;
   font-weight: 700;
   font-size: 11px;
+}
+
+/* Structured Tax Invoice */
+.tax-inv-sheet {
+  background: #ffffff;
+  color: var(--text-main);
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 14px;
+  width: 100%;
+}
+
+.tax-inv-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.tax-inv-company {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--navy);
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+
+.tax-inv-tagline {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 10px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 2px;
+}
+
+.tax-inv-logo-box {
+  width: 128px;
+  height: 62px;
+  border: 1px dashed var(--border-input);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+}
+
+.tax-inv-logo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.tax-inv-box {
+  border: 1.5px solid var(--navy);
+  width: 100%;
+}
+
+.tax-inv-meta-strip {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1.5px solid var(--navy);
+  padding: 6px 8px;
+  font-weight: 700;
+  font-size: 11px;
+  margin: 0;
+}
+
+.tax-inv-grid-2 {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  border-bottom: 1.5px solid var(--navy);
+  margin: 0;
+}
+
+.tax-inv-cell-left {
+  padding: 8px;
+  border-right: 1.5px solid var(--navy);
+}
+
+.tax-inv-cell-right {
+  padding: 8px;
+}
+
+.tax-inv-kv {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.tax-inv-kv-label {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.inv-items-stack-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+  margin: 0;
+}
+
+.inv-items-stack-table th {
+  border-bottom: 1.2px solid var(--navy);
+  border-right: 1.2px solid var(--navy);
+  background: var(--navy-soft);
+  color: var(--navy);
+  font-weight: 700;
+  padding: 6px 6px;
+  text-transform: none;
+  font-size: 10.5px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.inv-items-stack-table th:last-child,
+.inv-items-stack-table td:last-child {
+  border-right: none;
+}
+
+.inv-items-stack-table tr.inv-item-line td {
+  border-right: 1.2px solid var(--navy);
+  border-top: none;
+  border-bottom: none;
+  padding: 7px 6px;
+  vertical-align: top;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.38;
+}
+
+.inv-items-stack-table tr.inv-spacer-row td {
+  border-right: 1.2px solid var(--navy);
+  border-top: none;
+  border-bottom: none;
+  height: 85px;
+  padding: 0;
+}
+
+.inv-items-stack-table tr.inv-total-bar td {
+  border-top: 1.2px solid var(--navy);
+  border-bottom: 1.5px solid var(--navy);
+  border-right: 1.2px solid var(--navy);
+  padding: 7px 6px;
+  font-weight: 700;
+  background: #ffffff;
+  white-space: normal;
+}
+
+.tax-inv-bottom {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  margin: 0;
+}
+
+.tax-inv-bank-qr {
+  display: grid;
+  grid-template-columns: 1fr 118px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1.2px solid var(--navy);
+}
+
+.tax-qr-box {
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  padding: 6px;
+  text-align: center;
+  background: #ffffff;
+}
+
+.tax-inv-totals-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.tax-inv-totals-row.grand {
+  background: var(--navy-soft);
+  font-weight: 800;
+  font-size: 12.5px;
+  color: var(--navy);
+  border-bottom: 1.2px solid var(--navy);
 }
 
 /* Global Loading Overlay */
@@ -858,16 +1067,158 @@ tr:last-child td {
   }
 }
 
+@media (max-width: 640px) {
+  .tax-inv-grid-2,
+  .tax-inv-bottom,
+  .tax-inv-bank-qr {
+    grid-template-columns: 1fr;
+  }
+  .tax-inv-cell-left {
+    border-right: none;
+    border-bottom: 1.5px solid var(--navy);
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
 @media print {
-  .sidebar, .topbar, .mobile-bottom-nav, .no-print, .sheet-loader-backdrop, .app-toast {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .mobile-bottom-nav,
+  .no-print,
+  .sheet-loader-backdrop,
+  .app-toast {
     display: none !important;
   }
-  .content-container {
-    padding: 0;
-    max-width: 100%;
+
+  html,
+  body,
+  .app-shell,
+  .main-area,
+  .content-container,
+  .two-col-builder {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
   }
-  .card, .a4-sheet {
-    border: none;
-    box-shadow: none;
+
+  .two-col-builder > .card:first-child {
+    display: none !important;
+  }
+
+  .two-col-builder > .card:last-child {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  #a4InvoicePreview {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .tax-inv-sheet {
+    width: 100% !important;
+    min-height: 215mm !important;
+    max-height: 272mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 13px !important;
+    font-size: 11.5px !important;
+    line-height: 1.42 !important;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .tax-inv-box {
+    border: 1.5px solid var(--navy) !important;
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  .tax-inv-meta-strip {
+    display: grid !important;
+    grid-template-columns: 1fr auto auto !important;
+    border-bottom: 1.5px solid var(--navy) !important;
+    margin: 0 !important;
+  }
+
+  .tax-inv-grid-2 {
+    display: grid !important;
+    grid-template-columns: 1.05fr 0.95fr !important;
+    border-bottom: 1.5px solid var(--navy) !important;
+    margin: 0 !important;
+  }
+
+  .tax-inv-cell-left {
+    border-right: 1.5px solid var(--navy) !important;
+  }
+
+  .inv-items-stack-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+    margin: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  .inv-items-stack-table th {
+    border-bottom: 1.2px solid var(--navy) !important;
+    border-right: 1.2px solid var(--navy) !important;
+  }
+
+  .inv-items-stack-table tr.inv-item-line td,
+  .inv-items-stack-table tr.inv-spacer-row td {
+    border-right: 1.2px solid var(--navy) !important;
+    border-top: none !important;
+    border-bottom: none !important;
+  }
+
+  .inv-items-stack-table tr.inv-total-bar td {
+    border-top: 1.2px solid var(--navy) !important;
+    border-bottom: 1.5px solid var(--navy) !important;
+    border-right: 1.2px solid var(--navy) !important;
+  }
+
+  .inv-items-stack-table th:last-child,
+  .inv-items-stack-table td:last-child {
+    border-right: none !important;
+  }
+
+  .inv-items-stack-table tr.inv-spacer-row td {
+    height: 155px !important;
+  }
+
+  .tax-inv-bottom {
+    display: grid !important;
+    grid-template-columns: 1.15fr 0.85fr !important;
+    margin: 0 !important;
+  }
+
+  .tax-inv-bank-qr {
+    display: grid !important;
+    grid-template-columns: 1fr 118px !important;
+    border-bottom: 1.2px solid var(--navy) !important;
   }
 }

@@ -74,8 +74,8 @@
 
           <div class="form-grid-2" style="margin-top:12px;">
             <div class="form-group" style="margin-bottom:0;">
-              <label for="paymentNotes">Payment Terms / Notes</label>
-              <textarea id="paymentNotes" class="textarea" rows="3" oninput="renderPreview()">Bank Transfer / UPI to Digital Whopper. Please quote Invoice # in remarks.</textarea>
+              <label for="paymentNotes">Terms &amp; Notes</label>
+              <textarea id="paymentNotes" class="textarea" rows="3" oninput="renderPreview()">Subject to Jaipur Jurisdiction. Please quote Invoice # in payment remarks.</textarea>
             </div>
 
             <div class="auto-wa-box">
@@ -97,13 +97,13 @@
         </form>
       </div>
 
-      <!-- Right Printable A4 Preview -->
+      <!-- Right Structured A4 Preview -->
       <div class="card">
         <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:11px;color:var(--text-light);">
           <span>📄 Printable A4 Tax Invoice</span>
           <span>100% Scale</span>
         </div>
-        <div class="a4-sheet" id="a4InvoicePreview"></div>
+        <div id="a4InvoicePreview"></div>
       </div>
     </div>
   </div>
@@ -114,7 +114,7 @@
   <script>
     (function () {
       const cfg = window.APP_CONFIG || {};
-      window.initLayout('create-invoice', 'Generate Invoice', 'Create GST tax invoices with live A4 preview and direct WhatsApp sharing');
+      window.initLayout('create-invoice', 'Generate Invoice', 'Create GST tax invoices with structured A4 preview and direct WhatsApp sharing');
 
       let clients = [];
       let items = [
@@ -174,6 +174,18 @@
         return { subtotal, gstRate, gstAmount, halfGst, total };
       }
 
+      function renderQrVisual(bank) {
+        if (bank.qrImageUrl) {
+          return `<img src="${bank.qrImageUrl}" alt="UPI QR Code" style="width:88px;height:88px;object-fit:contain;margin:0 auto;display:block;" onerror="this.style.display='none'" />`;
+        }
+        return `
+          <svg width="84" height="84" viewBox="0 0 21 21" style="display:block;margin:0 auto;" aria-label="UPI Scanner QR">
+            <rect width="21" height="21" fill="#ffffff"/>
+            <path fill="#0f2952" d="M1 1h6v6H1zm1 1v4h4V2zm1 1h2v2H3zm7-2h6v6h-6zm1 1v4h4V2zm1 1h2v2h-2zM1 10h6v6H1zm1 1v4h4v-4zm1 1h2v2H3zm6-2h2v2H9zm3 0h2v2h-2zm3 0h2v2h-2zm-6 3h2v2H9zm3 3h2v2h-2zm3-2h2v2h-2zm2 2h3v3h-3zm-5 1h2v2h-2z"/>
+          </svg>
+        `;
+      }
+
       window.renderPreview = function () {
         const invNo = document.getElementById('invoiceNo').value || 'INV-NEW';
         const cName = document.getElementById('clientName').value || 'Client Name';
@@ -183,79 +195,141 @@
         const notes = document.getElementById('paymentNotes').value || '';
         const t = calcTotals();
 
+        const companyName = 'Digital Whopper';
+        const tagline = cfg.companyTaglineStrip || 'maketing agency in jaipur';
+        const logoUrl = cfg.companyLogoUrl || 'assets/img/logo.png';
+        const bank = cfg.bankDetails || {
+          bankName: 'HDFC Bank',
+          branch: 'Malviya Nagar, Jaipur',
+          accountNo: '50200012345678',
+          ifsc: 'HDFC0001234',
+          upiId: 'digitalwhopper@hdfcbank'
+        };
+
+        const itemRowsHtml = items.map((it, i) => {
+          const qty = Number(it.qty || 0);
+          const rate = Number(it.rate || 0);
+          const amt = qty * rate;
+          const rowGst = Math.round((amt * t.gstRate) / 100);
+          const rowTotal = amt + rowGst;
+          return `
+            <tr class="inv-item-line">
+              <td>${i + 1}</td>
+              <td><strong>${it.desc || 'Service'}</strong></td>
+              <td>${qty}</td>
+              <td>${window.formatINR(rate)}</td>
+              <td>${window.formatINR(amt)}</td>
+              <td>${t.gstRate}%</td>
+              <td>${window.formatINR(rowGst)}</td>
+              <td><strong>${window.formatINR(rowTotal)}</strong></td>
+            </tr>
+          `;
+        }).join('');
+
         document.getElementById('a4InvoicePreview').innerHTML = `
-          <div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:7px;">
-                <span class="a4-brand-badge">${(cfg.admin && cfg.admin.initials) || 'DW'}</span>
-                <strong style="font-size:13px;">${cfg.companyName || 'Digital Whopper'}</strong>
+          <div class="tax-inv-sheet">
+            <div class="tax-inv-top">
+              <div>
+                <div class="tax-inv-company">${companyName}</div>
+                <div class="tax-inv-tagline">${tagline}</div>
+                <div style="margin-top:7px;color:var(--text-muted);font-size:10.5px;">
+                  ${cfg.companyAddress || 'Malviya Nagar, Jaipur, Rajasthan'}<br>
+                  GSTIN: <strong>${cfg.companyGstin || '08AABCU9603R1ZM'}</strong> • Ph: ${cfg.companyPhone || ''}
+                </div>
               </div>
-              <div style="font-size:10px;color:var(--text-light);margin-top:4px;max-width:190px;">${cfg.companyAddress || ''}</div>
-              <div style="font-size:10px;color:var(--text-light);">GSTIN: ${cfg.companyGstin || ''}</div>
+              <div class="tax-inv-logo-box">
+                <img id="companyLogoImg" src="${logoUrl}" alt="${companyName} Logo" onload="this.style.display='block'" onerror="this.style.display='none'" />
+              </div>
             </div>
-            <div style="text-align:right;">
-              <div style="font-size:10px;font-weight:700;letter-spacing:0.05em;color:var(--navy);">TAX INVOICE</div>
-              <div style="font-weight:700;font-size:12px;margin-top:2px;">${invNo}</div>
-              ${invDate ? `<div style="font-size:10px;color:var(--text-light);">Date: ${invDate}</div>` : ''}
-              ${dueDate ? `<div style="font-size:10px;color:#dc2626;font-weight:600;">Due: ${dueDate}</div>` : ''}
-            </div>
-          </div>
 
-          <div style="margin-bottom:10px;">
-            <div style="font-size:9px;font-weight:700;letter-spacing:0.05em;color:var(--text-light);">BILLED TO</div>
-            <div style="font-weight:700;font-size:12px;margin-top:2px;">${cName}</div>
-            ${cPhone ? `<div style="font-size:10px;color:#15803d;margin-top:2px;">📱 ${cPhone}</div>` : ''}
-          </div>
+            <div class="tax-inv-box">
+              <div class="tax-inv-meta-strip">
+                <div>PAN: ${cfg.companyPan || 'AABCU9603R'}</div>
+                <div style="text-align:center;color:var(--navy);font-size:12px;">TAX INVOICE</div>
+                <div style="font-size:10px;color:var(--text-light);">ORIGINAL FOR RECIPIENT</div>
+              </div>
 
-          <div style="margin-bottom:12px;">
-            <div style="font-size:9px;font-weight:700;letter-spacing:0.05em;color:var(--text-light);">PLACE OF SUPPLY</div>
-            <div style="font-size:11px;font-weight:600;margin-top:2px;">${cfg.placeOfSupply || 'Rajasthan (08) • INR ₹'}</div>
-          </div>
+              <div class="tax-inv-grid-2">
+                <div class="tax-inv-cell-left">
+                  <div style="font-weight:700;color:var(--navy);margin-bottom:5px;">Customer Detail</div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">M/S</span><span><strong>${cName}</strong></span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Phone</span><span>${cPhone || '-'}</span></div>
+                </div>
+                <div class="tax-inv-cell-right">
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice No.</span><span><strong>${invNo}</strong></span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice Date</span><span>${invDate || '-'}</span></div>
+                  ${dueDate ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Due Date</span><span style="color:#dc2626;font-weight:700;">${dueDate}</span></div>` : ''}
+                </div>
+              </div>
 
-          <table style="margin-bottom:12px;font-size:11px;">
-            <thead>
-              <tr>
-                <th style="padding:6px 4px;">DESCRIPTION</th>
-                <th style="padding:6px 4px;">QTY</th>
-                <th style="padding:6px 4px;">RATE</th>
-                <th style="padding:6px 4px;text-align:right;">AMOUNT</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${items.map(it => {
-                const amt = Number(it.qty || 0) * Number(it.rate || 0);
-                return `
+              <table class="inv-items-stack-table">
+                <thead>
                   <tr>
-                    <td style="padding:6px 4px;white-space:normal;">${it.desc || 'Service'}</td>
-                    <td style="padding:6px 4px;">${it.qty}</td>
-                    <td style="padding:6px 4px;">${window.formatINR(it.rate)}</td>
-                    <td style="padding:6px 4px;text-align:right;font-weight:600;">${window.formatINR(amt)}</td>
+                    <th style="width:34px;">Sr.</th>
+                    <th>Name of Product / Service</th>
+                    <th style="width:42px;">Qty</th>
+                    <th style="width:68px;">Rate</th>
+                    <th style="width:74px;">Taxable</th>
+                    <th style="width:44px;">GST</th>
+                    <th style="width:66px;">GST Amt</th>
+                    <th style="width:78px;">Total</th>
                   </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  ${itemRowsHtml}
+                  <tr class="inv-spacer-row">
+                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                  </tr>
+                  <tr class="inv-total-bar">
+                    <td colspan="2" style="text-align:right;">Total</td>
+                    <td>${items.reduce((s, x) => s + Number(x.qty || 0), 0)}</td>
+                    <td></td>
+                    <td>${window.formatINR(t.subtotal)}</td>
+                    <td></td>
+                    <td>${window.formatINR(t.gstAmount)}</td>
+                    <td style="color:var(--navy);">${window.formatINR(t.total)}</td>
+                  </tr>
+                </tbody>
+              </table>
 
-          <div style="border-top:1px solid var(--border);padding-top:10px;font-size:11px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-              <span style="color:var(--text-light);">Subtotal</span>
-              <span>${window.formatINR(t.subtotal)}</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-              <span style="color:var(--text-light);">CGST (${t.gstRate / 2}%)</span>
-              <span>${window.formatINR(t.halfGst)}</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-              <span style="color:var(--text-light);">SGST (${t.gstRate / 2}%)</span>
-              <span>${window.formatINR(t.gstAmount - t.halfGst)}</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;font-size:14px;font-weight:800;color:var(--navy);">
-              <span>Grand Total</span>
-              <span>${window.formatINR(t.total)}</span>
+              <div class="tax-inv-bottom">
+                <div>
+                  <div class="tax-inv-bank-qr">
+                    <div>
+                      <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">Bank Details</div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Bank Name</span><span>${bank.bankName || '-'}</span></div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Branch</span><span>${bank.branch || '-'}</span></div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Acc. Number</span><span><strong>${bank.accountNo || '-'}</strong></span></div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">IFSC</span><span>${bank.ifsc || '-'}</span></div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">UPI ID</span><span>${bank.upiId || '-'}</span></div>
+                    </div>
+                    <div class="tax-qr-box">
+                      ${renderQrVisual(bank)}
+                      <div style="font-size:10px;font-weight:700;margin-top:4px;color:var(--navy);">Pay using UPI</div>
+                    </div>
+                  </div>
+                  <div style="padding:8px;">
+                    <div style="font-weight:700;color:var(--navy);margin-bottom:3px;">Terms and Conditions</div>
+                    <div style="font-size:10.5px;color:var(--text-muted);">${notes || 'Subject to Jaipur Jurisdiction.'}</div>
+                  </div>
+                </div>
+
+                <div style="border-left:1.5px solid var(--navy);display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <div class="tax-inv-totals-row"><span>Taxable Amount</span><strong>${window.formatINR(t.subtotal)}</strong></div>
+                    <div class="tax-inv-totals-row"><span>CGST (${t.gstRate / 2}%)</span><span>${window.formatINR(t.halfGst)}</span></div>
+                    <div class="tax-inv-totals-row"><span>SGST (${t.gstRate / 2}%)</span><span>${window.formatINR(t.gstAmount - t.halfGst)}</span></div>
+                    <div class="tax-inv-totals-row grand"><span>Total Amount After Tax</span><span>${window.formatINR(t.total)}</span></div>
+                  </div>
+                  <div style="padding:10px;text-align:right;font-size:10.5px;">
+                    <div style="color:var(--text-light);margin-bottom:14px;">Certified that the particulars given above are true and correct.</div>
+                    <div style="font-weight:700;color:var(--navy);">For ${companyName}</div>
+                    <div style="margin-top:14px;font-size:10px;color:var(--text-light);">Authorised Signatory</div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-
-          ${notes ? `<div style="margin-top:10px;font-size:10px;color:var(--text-light);">${notes}</div>` : ''}
         `;
       };
 
@@ -313,7 +387,7 @@
         if (!saved) return;
         const lines = [
           `Hello ${saved.clientName || 'Client'},`,
-          `Invoice *${saved.invoiceNo}* from *${cfg.companyName || 'Digital Whopper'}* is generated.`,
+          `Invoice *${saved.invoiceNo}* from *Digital Whopper* is generated.`,
           `Grand Total: *${window.formatINR(saved.total)}*`
         ];
         if (saved.dueDate) {
