@@ -35,7 +35,7 @@
             </div>
             <div class="form-group">
               <label for="gstRate">GST Rate (%)</label>
-              <select id="gstRate" class="select" onchange="renderPreview()">
+              <select id="gstRate" class="select" onchange="fillBankForCurrentGst()">
                 <option value="18" selected>18% GST (9% CGST + 9% SGST)</option>
                 <option value="12">12% GST (6% CGST + 6% SGST)</option>
                 <option value="5">5% GST (2.5% CGST + 2.5% SGST)</option>
@@ -53,6 +53,16 @@
               <label for="clientPhone">WhatsApp Number</label>
               <input type="tel" id="clientPhone" class="input" placeholder="+91 98290 44510" required oninput="renderPreview()" />
             </div>
+            <div class="form-grid-2">
+            <div class="form-group">
+              <label for="clientAddress">Client Address</label>
+              <input type="text" id="clientAddress" class="input" placeholder="e.g. Malviya Nagar, Jaipur" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="clientGstin">Client GSTIN</label>
+              <input type="text" id="clientGstin" class="input" placeholder="e.g. 08AABCU9603R1ZM" oninput="renderPreview()" />
+            </div>
+          </div>
           </div>
 
           <div class="form-grid-2">
@@ -71,6 +81,61 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="addLineItem()">+ Add Service Row</button>
           </div>
           <div id="lineItemsWrap"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;">
+            <span id="bankSectionLabel" style="font-size:10px;font-weight:700;letter-spacing:0.05em;color:var(--text-light);">GST BANK &amp; QR DETAILS (AUTO-FILLED • EDITABLE)</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="fillBankForCurrentGst()">Reset Default Bank</button>
+          </div>
+
+         <!-- <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;">
+            <span id="bankSectionLabel" style="font-size:10px;font-weight:700;letter-spacing:0.05em;color:var(--text-light);">FOR GST PAYMENT (AUTO-FILLED • EDITABLE)</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="fillBankForCurrentGst()">Reset Default Bank</button>
+          </div> -->
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="bankHeadingInput">Payment Header</label>
+              <input type="text" id="bankHeadingInput" class="input" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="bankNameInput">Bank Name</label>
+              <input type="text" id="bankNameInput" class="input" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="bankHolderInput">Account Holder</label>
+              <input type="text" id="bankHolderInput" class="input" oninput="renderPreview()" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="bankAccInput">Account Number</label>
+              <input type="text" id="bankAccInput" class="input" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="bankIfscInput">IFSC Code</label>
+              <input type="text" id="bankIfscInput" class="input" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="bankMobileInput">Mobile No.</label>
+              <input type="text" id="bankMobileInput" class="input" oninput="renderPreview()" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="bankGstinInput">GSTIN</label>
+              <input type="text" id="bankGstinInput" class="input" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="bankUpiInput">Phone Pe / UPI ID</label>
+              <input type="text" id="bankUpiInput" class="input" oninput="renderPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="bankQrUrlInput">QR Image URL</label>
+              <input type="text" id="bankQrUrlInput" class="input" placeholder="assets/img/gst-qr.png" oninput="renderPreview()" />
+            </div>
+          </div>
 
           <div class="form-grid-2" style="margin-top:12px;">
             <div class="form-group" style="margin-bottom:0;">
@@ -132,6 +197,45 @@
       document.getElementById('invoiceDate').value = isoDate(0);
       document.getElementById('dueDate').value = '';
 
+      function isNonGstSelected() {
+        return Number(document.getElementById('gstRate').value || 0) === 0;
+      }
+
+    window.fillBankForCurrentGst = function () {
+        const nonGst = isNonGstSelected();
+        const bank = nonGst
+          ? (cfg.nonGstBankDetails || {})
+          : (cfg.bankDetails || {});
+
+        document.getElementById('bankSectionLabel').textContent = nonGst
+          ? 'WITHOUT GST BANK & QR DETAILS (AUTO-FILLED • EDITABLE)'
+          : 'FOR GST PAYMENT (AUTO-FILLED • EDITABLE)';
+
+        document.getElementById('bankHeadingInput').value = bank.heading || (nonGst ? 'Bank Details (Without GST)' : 'For GST PAYMENT');
+        document.getElementById('bankNameInput').value = bank.bankName || '';
+        document.getElementById('bankHolderInput').value = bank.accountHolder || '';
+        document.getElementById('bankAccInput').value = bank.accountNo || '';
+        document.getElementById('bankIfscInput').value = bank.ifsc || '';
+        document.getElementById('bankMobileInput').value = bank.mobileNo || '';
+        document.getElementById('bankGstinInput').value = bank.gstin || '';
+        document.getElementById('bankUpiInput').value = bank.upiId || '';
+        document.getElementById('bankQrUrlInput').value = bank.qrImageUrl || '';
+        renderPreview();
+      };
+      function getCurrentFormBank() {
+        return {
+          heading: (document.getElementById('bankHeadingInput').value || '').trim(),
+          bankName: (document.getElementById('bankNameInput').value || '').trim(),
+          accountHolder: (document.getElementById('bankHolderInput').value || '').trim(),
+          accountNo: (document.getElementById('bankAccInput').value || '').trim(),
+          ifsc: (document.getElementById('bankIfscInput').value || '').trim(),
+          mobileNo: (document.getElementById('bankMobileInput').value || '').trim(),
+          gstin: (document.getElementById('bankGstinInput').value || '').trim(),
+          upiId: (document.getElementById('bankUpiInput').value || '').trim(),
+          qrImageUrl: (document.getElementById('bankQrUrlInput').value || '').trim()
+        };
+      }
+
       function renderLineItems() {
         const wrap = document.getElementById('lineItemsWrap');
         wrap.innerHTML = items.map((it, idx) => `
@@ -190,6 +294,8 @@
         const invNo = document.getElementById('invoiceNo').value || 'INV-NEW';
         const cName = document.getElementById('clientName').value || 'Client Name';
         const cPhone = document.getElementById('clientPhone').value || '';
+        const cAddress = (document.getElementById('clientAddress').value || '').trim();
+        const cGstin = (document.getElementById('clientGstin').value || '').trim();
         const invDate = document.getElementById('invoiceDate').value || '';
         const dueDate = (document.getElementById('dueDate').value || '').trim();
         const notes = document.getElementById('paymentNotes').value || '';
@@ -198,13 +304,7 @@
         const companyName = 'Digital Whopper';
         const tagline = cfg.companyTaglineStrip || 'maketing agency in jaipur';
         const logoUrl = cfg.companyLogoUrl || 'assets/img/logo.png';
-        const bank = cfg.bankDetails || {
-          bankName: 'HDFC Bank',
-          branch: 'Malviya Nagar, Jaipur',
-          accountNo: '50200012345678',
-          ifsc: 'HDFC0001234',
-          upiId: 'digitalwhopper@hdfcbank'
-        };
+        const bank = getCurrentFormBank();
 
         const itemRowsHtml = items.map((it, i) => {
           const qty = Number(it.qty || 0);
@@ -234,7 +334,8 @@
                 <div class="tax-inv-tagline">${tagline}</div>
                 <div style="margin-top:7px;color:var(--text-muted);font-size:10.5px;">
                   ${cfg.companyAddress || 'Malviya Nagar, Jaipur, Rajasthan'}<br>
-                  GSTIN: <strong>${cfg.companyGstin || '08AABCU9603R1ZM'}</strong> • Ph: ${cfg.companyPhone || ''}
+                 <!-- GSTIN: <strong>${cfg.companyGstin || '08AABCU9603R1ZM'}</strong>-->
+                 <!--  • Ph: ${cfg.companyPhone || ''}-->
                 </div>
               </div>
               <div class="tax-inv-logo-box">
@@ -244,7 +345,7 @@
 
             <div class="tax-inv-box">
               <div class="tax-inv-meta-strip">
-                <div>PAN: ${cfg.companyPan || 'AABCU9603R'}</div>
+                <!--<div>PAN: ${cfg.companyPan || 'AABCU9603R'}</div>-->
                 <div style="text-align:center;color:var(--navy);font-size:12px;">TAX INVOICE</div>
                 <div style="font-size:10px;color:var(--text-light);">ORIGINAL FOR RECIPIENT</div>
               </div>
@@ -253,7 +354,9 @@
                 <div class="tax-inv-cell-left">
                   <div style="font-weight:700;color:var(--navy);margin-bottom:5px;">Customer Detail</div>
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">M/S</span><span><strong>${cName}</strong></span></div>
+                 <div class="tax-inv-kv"><span class="tax-inv-kv-label">Address</span><span>${cAddress || '-'}</span></div>
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">Phone</span><span>${cPhone || '-'}</span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">GSTIN</span><span>${cGstin || '-'}</span></div>
                 </div>
                 <div class="tax-inv-cell-right">
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice No.</span><span><strong>${invNo}</strong></span></div>
@@ -296,12 +399,15 @@
                 <div>
                   <div class="tax-inv-bank-qr">
                     <div>
-                      <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">Bank Details</div>
-                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Bank Name</span><span>${bank.bankName || '-'}</span></div>
-                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Branch</span><span>${bank.branch || '-'}</span></div>
-                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Acc. Number</span><span><strong>${bank.accountNo || '-'}</strong></span></div>
+                      <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">${bank.heading || (isNonGstSelected() ? 'Bank Details (Without GST)' : 'For GST PAYMENT')}</div>
+                      ${bank.accountHolder ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Account Name</span><span><strong>${bank.accountHolder}</strong></span></div>` : ''}
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Account No.</span><span><strong>${bank.accountNo || '-'}</strong></span></div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Bank</span><span>${bank.bankName || '-'}</span></div>
+                      ${isNonGstSelected() && cfg.nonGstBankDetails && cfg.nonGstBankDetails.branch ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Branch</span><span>${cfg.nonGstBankDetails.branch}</span></div>` : ''}
                       <div class="tax-inv-kv"><span class="tax-inv-kv-label">IFSC</span><span>${bank.ifsc || '-'}</span></div>
-                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">UPI ID</span><span>${bank.upiId || '-'}</span></div>
+                      ${!isNonGstSelected() && bank.mobileNo ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Mobile No.</span><span>${bank.mobileNo}</span></div>` : ''}
+                      ${!isNonGstSelected() && bank.gstin ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">GSTIN</span><span>${bank.gstin}</span></div>` : ''}
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">${isNonGstSelected() ? 'UPI' : 'Phone Pe'}</span><span>${bank.upiId || '-'}</span></div>
                     </div>
                     <div class="tax-qr-box">
                       ${renderQrVisual(bank)}
@@ -339,6 +445,8 @@
         if (found) {
           document.getElementById('clientName').value = found.company ? `${found.name} — ${found.company}` : found.name;
           document.getElementById('clientPhone').value = found.phone || '';
+          document.getElementById('clientAddress').value = found.address || '';
+          document.getElementById('clientGstin').value = found.gstin || '';
           renderPreview();
         }
       };
@@ -363,7 +471,9 @@
           status: 'Pending',
           itemsJson: JSON.stringify(items),
           notes: document.getElementById('paymentNotes').value.trim(),
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          address: (document.getElementById('clientAddress').value || '').trim(),
+          gstin: (document.getElementById('clientGstin').value || '').trim(),
         };
 
         const res = await window.sheetPost('addInvoice', payload, 'Saving invoice to Google Sheets...');
@@ -398,7 +508,7 @@
 
       (async function init() {
         renderLineItems();
-        renderPreview();
+        fillBankForCurrentGst();
         const data = await window.sheetGetAll('Loading clients...');
         clients = data.clients || [];
         const sel = document.getElementById('clientSelect');
