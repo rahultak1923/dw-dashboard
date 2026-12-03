@@ -678,13 +678,13 @@ tr:last-child td {
 
 /* Structured Tax Invoice */
 .tax-inv-sheet {
-  background: #ffffff;
-  color: var(--text-main);
-  font-size: 11.5px;
-  line-height: 1.4;
-  padding: 14px;
-  width: 100%;
-}
+    display: block !important;
+    width: 100% !important;
+    min-height: 215mm !important;
+    padding: 8px !important;
+    font-size: 11.5px !important;
+    line-height: 1.45 !important;
+  }
 
 .tax-inv-top {
   display: flex;
@@ -734,9 +734,10 @@ tr:last-child td {
 }
 
 .tax-inv-box {
-  border: 1.5px solid var(--navy);
-  width: 100%;
-}
+    display: block !important;
+    width: 100% !important;
+    border: 1.5px solid var(--navy) !important;
+  }
 
 .tax-inv-meta-strip {
   display: grid;
@@ -819,7 +820,7 @@ tr:last-child td {
   border-right: 1.2px solid var(--navy);
   border-top: none;
   border-bottom: none;
-  height: 85px;
+  height: 265px;
   padding: 0;
 }
 
@@ -1128,97 +1129,77 @@ tr:last-child td {
     width: 100% !important;
   }
 
-  #a4InvoicePreview {
+  #a4InvoicePreview,
+  #invoicePdfModal,
+  #invoicePdfModal > .card,
+  #invoicePdfSheet {
+    position: static !important;
+    display: block !important;
     width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
   }
 
   .tax-inv-sheet {
+    display: block !important;
     width: 100% !important;
-    min-height: 215mm !important;
-    max-height: 272mm !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    padding: 13px !important;
-    font-size: 11.5px !important;
-    line-height: 1.42 !important;
-    box-sizing: border-box !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
+    padding: 10px !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
   }
 
   .tax-inv-box {
-    border: 1.5px solid var(--navy) !important;
-    flex: 1 1 auto !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-  }
-
-  .tax-inv-meta-strip {
-    display: grid !important;
-    grid-template-columns: 1fr auto auto !important;
-    border-bottom: 1.5px solid var(--navy) !important;
-    margin: 0 !important;
-  }
-
-  .tax-inv-grid-2 {
-    display: grid !important;
-    grid-template-columns: 1.05fr 0.95fr !important;
-    border-bottom: 1.5px solid var(--navy) !important;
-    margin: 0 !important;
-  }
-
-  .tax-inv-cell-left {
-    border-right: 1.5px solid var(--navy) !important;
-  }
-
-  .inv-items-stack-table {
+    display: block !important;
     width: 100% !important;
-    border-collapse: collapse !important;
-    table-layout: fixed !important;
-    margin: 0 !important;
-    flex: 1 1 auto !important;
+    border: 1.5px solid var(--navy) !important;
   }
 
-  .inv-items-stack-table th {
-    border-bottom: 1.2px solid var(--navy) !important;
-    border-right: 1.2px solid var(--navy) !important;
+  .tax-inv-cell-left,
+  .tax-inv-cell-right {
+    padding: 12px 10px !important;
   }
 
-  .inv-items-stack-table tr.inv-item-line td,
-  .inv-items-stack-table tr.inv-spacer-row td {
-    border-right: 1.2px solid var(--navy) !important;
-    border-top: none !important;
-    border-bottom: none !important;
-  }
-
-  .inv-items-stack-table tr.inv-total-bar td {
-    border-top: 1.2px solid var(--navy) !important;
-    border-bottom: 1.5px solid var(--navy) !important;
-    border-right: 1.2px solid var(--navy) !important;
-  }
-
-  .inv-items-stack-table th:last-child,
-  .inv-items-stack-table td:last-child {
-    border-right: none !important;
+  .inv-items-stack-table tr.inv-item-line td {
+    padding: 10px 6px !important;
   }
 
   .inv-items-stack-table tr.inv-spacer-row td {
-    height: 155px !important;
+    height: 350px !important;
+    min-height: 350px !important;
   }
 
-  .tax-inv-bottom {
-    display: grid !important;
-    grid-template-columns: 1.15fr 0.85fr !important;
+  .tax-inv-totals-row {
+    padding: 9px 10px !important;
+  }
+}
+
+@media print {
+  body.modal-printing .main-area > .content-container > .card:first-child,
+  body.modal-printing #invoicePdfModal .no-print {
+    display: none !important;
+  }
+
+  body.modal-printing #invoicePdfModal {
+    position: static !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
     margin: 0 !important;
+    overflow: visible !important;
   }
 
-  .tax-inv-bank-qr {
-    display: grid !important;
-    grid-template-columns: 1fr 118px !important;
-    border-bottom: 1.2px solid var(--navy) !important;
+  body.modal-printing #invoicePdfModal > .card {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 }

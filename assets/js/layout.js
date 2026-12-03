@@ -111,6 +111,7 @@
          <!-- <span class="status-pill-live">${cfg.autoReminderLabel || 'Auto-Reminder: ON (9:00 AM)'}</span>-->
         <!--  <a href="create-offer.html" class="btn btn-outline btn-sm">Offer Letter</a> -->
           <a href="create-invoice.html" class="btn btn-sm">+ New Invoice</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="logoutAdmin()">Logout</button>
           <div class="user-chip">
             <div class="user-avatar">${adminInfo.initials || 'DW'}</div>
             <div class="user-meta">
