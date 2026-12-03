@@ -474,6 +474,7 @@
           createdAt: new Date().toISOString(),
           address: (document.getElementById('clientAddress').value || '').trim(),
           gstin: (document.getElementById('clientGstin').value || '').trim(),
+          bankDetails: getCurrentFormBank()
         };
 
         const res = await window.sheetPost('addInvoice', payload, 'Saving invoice to Google Sheets...');

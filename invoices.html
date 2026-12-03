@@ -5,6 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>All Invoices &amp; Dues — InvoiceFlow.pro</title>
   <link rel="stylesheet" href="assets/css/style.css" />
+  <style>
+    @media print {
+      body.modal-printing .app-shell > :not(#invoicePdfModal) {
+        display: none !important;
+      }
+
+      body.modal-printing #invoicePdfModal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+
+      body.modal-printing #invoicePdfModal > .card {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+
+      body.modal-printing #invoicePdfSheet {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -45,15 +76,15 @@
 
     <!-- Printable Invoice Modal -->
     <div id="invoicePdfModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.45);z-index:200;padding:18px;overflow:auto;">
-      <div class="card" style="max-width:720px;margin:20px auto;">
+      <div class="card" style="max-width:760px;margin:20px auto;">
         <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <strong style="color:var(--navy);">Printable A4 Tax Invoice</strong>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-sm" onclick="window.print()">Download / Print PDF</button>
+            <button type="button" class="btn btn-sm" onclick="printModalInvoice()">Download / Print PDF</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="closeInvoiceModal()">Close</button>
           </div>
         </div>
-        <div id="invoicePdfSheet" class="a4-sheet"></div>
+        <div id="invoicePdfSheet" style="padding:0;background:#ffffff;"></div>
       </div>
     </div>
   </div>
@@ -84,6 +115,33 @@
           }
         }
         return { key: 'Pending', label: '• Pending', cls: 'badge-pending' };
+      }
+
+      function parseSavedItems(inv) {
+        if (Array.isArray(inv.items)) return inv.items;
+        if (inv.itemsJson) {
+          try {
+            const parsed = JSON.parse(inv.itemsJson);
+            if (Array.isArray(parsed)) return parsed;
+          } catch (_) {}
+        }
+        return [{
+          desc: inv.service || inv.description || 'Service Retainer',
+          qty: 1,
+          rate: Number(inv.subtotal || inv.total || 0)
+        }];
+      }
+
+      function renderSavedQrVisual(bank) {
+        if (bank && bank.qrImageUrl) {
+          return `<img src="${bank.qrImageUrl}" alt="UPI QR Code" style="width:88px;height:88px;object-fit:contain;margin:0 auto;display:block;" onerror="this.style.display='none'" />`;
+        }
+        return `
+          <svg width="84" height="84" viewBox="0 0 21 21" style="display:block;margin:0 auto;" aria-label="UPI Scanner QR">
+            <rect width="21" height="21" fill="#ffffff"/>
+            <path fill="#0f2952" d="M1 1h6v6H1zm1 1v4h4V2zm1 1h2v2H3zm7-2h6v6h-6zm1 1v4h4V2zm1 1h2v2h-2zM1 10h6v6H1zm1 1v4h4v-4zm1 1h2v2H3zm6-2h2v2H9zm3 0h2v2h-2zm3 0h2v2h-2zm-6 3h2v2H9zm3 3h2v2h-2zm3-2h2v2h-2zm2 2h3v3h-3zm-5 1h2v2h-2z"/>
+          </svg>
+        `;
       }
 
       window.setFilter = function (st, btn) {
@@ -163,54 +221,168 @@
       window.viewInvoicePdf = function (invId) {
         const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
         if (!inv) return;
-        let items = [];
-        try { items = JSON.parse(inv.itemsJson || '[]'); } catch (_) { items = []; }
+
+        const rowItems = parseSavedItems(inv);
+        const gstRate = Number(inv.gstRate ?? 18);
+        const isNonGst = gstRate === 0;
+
+        let savedBank = inv.bankDetails;
+        if (typeof savedBank === 'string') {
+          try { savedBank = JSON.parse(savedBank); } catch (_) { savedBank = null; }
+        }
+        const bank = savedBank || (isNonGst ? (cfg.nonGstBankDetails || {}) : (cfg.bankDetails || {}));
+
+        const subtotal = rowItems.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.rate || 0)), 0) || Number(inv.subtotal || 0);
+        const gstAmount = Number(inv.gstAmount ?? Math.round((subtotal * gstRate) / 100));
+        const halfGst = Math.round(gstAmount / 2);
+        const total = Number(inv.total ?? (subtotal + gstAmount));
+
+        const companyName = 'Digital Whopper';
+        const tagline = cfg.companyTaglineStrip || 'maketing agency in jaipur';
+        const logoUrl = cfg.companyLogoUrl || 'assets/img/logo.png';
+
+        const itemRowsHtml = rowItems.map((it, i) => {
+          const qty = Number(it.qty || 0);
+          const rate = Number(it.rate || 0);
+          const amt = qty * rate;
+          const rowGst = Math.round((amt * gstRate) / 100);
+          const rowTotal = amt + rowGst;
+          return `
+            <tr class="inv-item-line">
+              <td>${i + 1}</td>
+              <td><strong>${it.desc || 'Service'}</strong></td>
+              <td>${qty}</td>
+              <td>${window.formatINR(rate)}</td>
+              <td>${window.formatINR(amt)}</td>
+              <td>${gstRate}%</td>
+              <td>${window.formatINR(rowGst)}</td>
+              <td><strong>${window.formatINR(rowTotal)}</strong></td>
+            </tr>
+          `;
+        }).join('');
 
         document.getElementById('invoicePdfSheet').innerHTML = `
-          <div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span class="a4-brand-badge">${(cfg.admin && cfg.admin.initials) || 'DW'}</span>
-                <strong style="font-size:14px;">${cfg.companyName || 'Digital Whopper'}</strong>
+          <div class="tax-inv-sheet">
+            <div class="tax-inv-top">
+              <div>
+                <div class="tax-inv-company">${companyName}</div>
+                <div class="tax-inv-tagline">${tagline}</div>
+                <div style="margin-top:7px;color:var(--text-muted);font-size:10.5px;">
+                  ${cfg.companyAddress || 'Malviya Nagar, Jaipur, Rajasthan'}
+                </div>
               </div>
-              <div style="font-size:11px;color:var(--text-light);margin-top:4px;">${cfg.companyAddress || ''}</div>
-              <div style="font-size:11px;color:var(--text-light);">GSTIN: ${cfg.companyGstin || ''}</div>
+              <div class="tax-inv-logo-box">
+                <img src="${logoUrl}" alt="${companyName} Logo" onload="this.style.display='block'" onerror="this.style.display='none'" />
+              </div>
             </div>
-            <div style="text-align:right;">
-              <div style="font-weight:700;color:var(--navy);">TAX INVOICE</div>
-              <div><strong>${inv.invoiceNo || inv.id}</strong></div>
-              <div style="font-size:11px;color:var(--text-light);">Date: ${inv.invoiceDate || '-'}</div>
-              <div style="font-size:11px;color:#dc2626;">Due: ${inv.dueDate || '-'}</div>
+
+            <div class="tax-inv-box">
+              <div class="tax-inv-meta-strip">
+                <div></div>
+                <div style="text-align:center;color:var(--navy);font-size:12px;">TAX INVOICE</div>
+                <div style="font-size:10px;color:var(--text-light);">ORIGINAL FOR RECIPIENT</div>
+              </div>
+
+              <div class="tax-inv-grid-2">
+                <div class="tax-inv-cell-left">
+                  <div style="font-weight:700;color:var(--navy);margin-bottom:5px;">Customer Detail</div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">M/S</span><span><strong>${inv.clientName || 'Client Name'}</strong></span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Address</span><span>${inv.address || '-'}</span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Phone</span><span>${inv.phone || '-'}</span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">GSTIN</span><span>${inv.gstin || '-'}</span></div>
+                </div>
+                <div class="tax-inv-cell-right">
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice No.</span><span><strong>${inv.invoiceNo || inv.id || '-'}</strong></span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice Date</span><span>${inv.invoiceDate || '-'}</span></div>
+                  ${inv.dueDate ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Due Date</span><span style="color:#dc2626;font-weight:700;">${inv.dueDate}</span></div>` : ''}
+                </div>
+              </div>
+
+              <table class="inv-items-stack-table">
+                <thead>
+                  <tr>
+                    <th style="width:34px;">Sr.</th>
+                    <th>Name of Product / Service</th>
+                    <th style="width:42px;">Qty</th>
+                    <th style="width:68px;">Rate</th>
+                    <th style="width:74px;">Taxable</th>
+                    <th style="width:44px;">GST</th>
+                    <th style="width:66px;">GST Amt</th>
+                    <th style="width:78px;">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${itemRowsHtml}
+                  <tr class="inv-spacer-row">
+                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                  </tr>
+                  <tr class="inv-total-bar">
+                    <td colspan="2" style="text-align:right;">Total</td>
+                    <td>${rowItems.reduce((s, x) => s + Number(x.qty || 0), 0)}</td>
+                    <td></td>
+                    <td>${window.formatINR(subtotal)}</td>
+                    <td></td>
+                    <td>${window.formatINR(gstAmount)}</td>
+                    <td style="color:var(--navy);">${window.formatINR(total)}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="tax-inv-bottom">
+                <div>
+                  <div class="tax-inv-bank-qr">
+                    <div>
+                      <div style="font-weight:700;color:var(--navy);margin-bottom:4px;">${bank.heading || (isNonGst ? 'Bank Details (Without GST)' : 'For GST PAYMENT')}</div>
+                      ${bank.accountHolder ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Account Name</span><span><strong>${bank.accountHolder}</strong></span></div>` : ''}
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Account No.</span><span><strong>${bank.accountNo || '-'}</strong></span></div>
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">Bank</span><span>${bank.bankName || '-'}</span></div>
+                      ${isNonGst && cfg.nonGstBankDetails && cfg.nonGstBankDetails.branch ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Branch</span><span>${cfg.nonGstBankDetails.branch}</span></div>` : ''}
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">IFSC</span><span>${bank.ifsc || '-'}</span></div>
+                      ${!isNonGst && bank.mobileNo ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Mobile No.</span><span>${bank.mobileNo}</span></div>` : ''}
+                      ${!isNonGst && bank.gstin ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">GSTIN</span><span>${bank.gstin}</span></div>` : ''}
+                      <div class="tax-inv-kv"><span class="tax-inv-kv-label">${isNonGst ? 'UPI' : 'Phone Pe'}</span><span>${bank.upiId || '-'}</span></div>
+                    </div>
+                    <div class="tax-qr-box">
+                      ${renderSavedQrVisual(bank)}
+                      <div style="font-size:10px;font-weight:700;margin-top:4px;color:var(--navy);">Pay using UPI</div>
+                    </div>
+                  </div>
+                  <div style="padding:8px;">
+                    <div style="font-weight:700;color:var(--navy);margin-bottom:3px;">Terms and Conditions</div>
+                    <div style="font-size:10.5px;color:var(--text-muted);">${inv.notes || 'Subject to Jaipur Jurisdiction.'}</div>
+                  </div>
+                </div>
+
+                <div style="border-left:1.5px solid var(--navy);display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <div class="tax-inv-totals-row"><span>Taxable Amount</span><strong>${window.formatINR(subtotal)}</strong></div>
+                    <div class="tax-inv-totals-row"><span>CGST (${gstRate / 2}%)</span><span>${window.formatINR(halfGst)}</span></div>
+                    <div class="tax-inv-totals-row"><span>SGST (${gstRate / 2}%)</span><span>${window.formatINR(gstAmount - halfGst)}</span></div>
+                    <div class="tax-inv-totals-row grand"><span>Total Amount After Tax</span><span>${window.formatINR(total)}</span></div>
+                  </div>
+                  <div style="padding:10px;text-align:right;font-size:10.5px;">
+                    <div style="color:var(--text-light);margin-bottom:14px;">Certified that the particulars given above are true and correct.</div>
+                    <div style="font-weight:700;color:var(--navy);">For ${companyName}</div>
+                    <div style="margin-top:14px;font-size:10px;color:var(--text-light);">Authorised Signatory</div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-          <div style="margin-bottom:12px;">
-            <div style="font-size:10px;font-weight:700;color:var(--text-light);">BILLED TO</div>
-            <strong>${inv.clientName || '-'}</strong><br>
-            <span style="color:#15803d;">${inv.phone || ''}</span>
-          </div>
-          <table style="margin-bottom:12px;">
-            <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
-            <tbody>
-              ${items.length ? items.map(it => `
-                <tr>
-                  <td>${it.desc || 'Service'}</td>
-                  <td>${it.qty || 1}</td>
-                  <td>${window.formatINR(it.rate || 0)}</td>
-                  <td>${window.formatINR((it.qty || 1) * (it.rate || 0))}</td>
-                </tr>
-              `).join('') : `<tr><td>Service Retainer</td><td>1</td><td>${window.formatINR(inv.subtotal)}</td><td>${window.formatINR(inv.subtotal)}</td></tr>`}
-            </tbody>
-          </table>
-          <div style="text-align:right;">
-            <div>Subtotal: <strong>${window.formatINR(inv.subtotal)}</strong></div>
-            <div>GST (${inv.gstRate || 0}%): <strong>${window.formatINR(inv.gstAmount)}</strong></div>
-            <div style="font-size:15px;color:var(--navy);margin-top:4px;">Grand Total: <strong>${window.formatINR(inv.total)}</strong></div>
           </div>
         `;
         document.getElementById('invoicePdfModal').style.display = 'block';
       };
 
+      window.printModalInvoice = function () {
+        document.body.classList.add('modal-printing');
+        window.print();
+        setTimeout(() => {
+          document.body.classList.remove('modal-printing');
+        }, 300);
+      };
+
       window.closeInvoiceModal = function () {
+        document.body.classList.remove('modal-printing');
         document.getElementById('invoicePdfModal').style.display = 'none';
       };
 
