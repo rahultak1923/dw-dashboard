@@ -5,37 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>All Invoices &amp; Dues — InvoiceFlow.pro</title>
   <link rel="stylesheet" href="assets/css/style.css" />
-  <style>
-    @media print {
-      body.modal-printing .app-shell > :not(#invoicePdfModal) {
-        display: none !important;
-      }
-
-      body.modal-printing #invoicePdfModal {
-        position: static !important;
-        display: block !important;
-        background: #ffffff !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        overflow: visible !important;
-      }
-
-      body.modal-printing #invoicePdfModal > .card {
-        max-width: 100% !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
-        box-shadow: none !important;
-      }
-
-      body.modal-printing #invoicePdfSheet {
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-      }
-    }
-  </style>
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -80,11 +49,11 @@
         <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <strong style="color:var(--navy);">Printable A4 Tax Invoice</strong>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-sm" onclick="printModalInvoice()">Download / Print PDF</button>
+           <button type="button" class="btn btn-sm" onclick="printModalInvoice()">Download / Print PDF</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="closeInvoiceModal()">Close</button>
           </div>
         </div>
-        <div id="invoicePdfSheet" style="padding:0;background:#ffffff;"></div>
+        <div id="invoicePdfSheet"></div>
       </div>
     </div>
   </div>
@@ -144,84 +113,7 @@
         `;
       }
 
-      window.setFilter = function (st, btn) {
-        activeFilter = st;
-        document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
-        if (btn) btn.classList.add('active');
-        renderInvoices();
-      };
-
-      window.renderInvoices = function () {
-        const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-        const list = invoices.filter(inv => {
-          const st = getStatusObj(inv);
-          if (activeFilter !== 'All' && st.key !== activeFilter) return false;
-          if (!q) return true;
-          return String(inv.invoiceNo || '').toLowerCase().includes(q) ||
-                 String(inv.clientName || '').toLowerCase().includes(q) ||
-                 String(inv.phone || '').toLowerCase().includes(q);
-        });
-
-        const tbody = document.getElementById('invoicesBody');
-        if (!list.length) {
-          tbody.innerHTML = '<tr><td colspan="6">No invoices match the selected filter.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = list.map(inv => {
-          const st = getStatusObj(inv);
-          return `
-            <tr>
-              <td><strong style="color:var(--navy);">${inv.invoiceNo || inv.id}</strong></td>
-              <td>
-                <strong>${inv.clientName || '-'}</strong>
-                ${inv.phone ? `<br><span style="font-size:11px;color:#15803d;">📱 ${inv.phone}</span>` : ''}
-              </td>
-              <td>
-                <span style="font-size:11px;color:var(--text-light);">Billed: ${inv.invoiceDate || '-'}</span><br>
-                <strong style="font-size:12px;">Due: ${inv.dueDate || '-'}</strong>
-              </td>
-              <td><strong>${window.formatINR(inv.total)}</strong></td>
-              <td><span class="badge ${st.cls}">${st.label}</span></td>
-              <td>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-pdf-outline btn-sm" onclick="viewInvoicePdf('${inv.id}')">Download PDF</button>
-                  <button type="button" class="btn btn-wa-outline btn-sm" onclick="sendInvoiceWhatsApp('${inv.id}')">WhatsApp</button>
-                  ${st.key !== 'Paid' ? `<button type="button" class="btn btn-sm" onclick="markAsPaid('${inv.id}')">✓ Mark Paid</button>` : ''}
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      };
-
-      window.sendInvoiceWhatsApp = function (invId) {
-        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
-        if (!inv) return;
-        const msg = [
-          `Hello ${inv.clientName || 'Client'},`,
-          `Payment reminder from *${cfg.companyName || 'Digital Whopper'}* for Invoice *${inv.invoiceNo || inv.id}*.`,
-          `Amount (Incl. GST): *${window.formatINR(inv.total)}*`,
-          `Due Date: *${inv.dueDate || 'Immediate'}*`
-        ].join('\n');
-        window.openWhatsAppDirect(inv.phone, msg);
-      };
-
-      window.markAsPaid = async function (invId) {
-        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
-        if (!inv) return;
-        const res = await window.sheetPost('updateInvoiceStatus', { id: inv.id, invoiceNo: inv.invoiceNo, status: 'Paid' }, 'Updating payment status in Google Sheets...');
-        if (res && res.ok) {
-          inv.status = 'Paid';
-          window.showToast(`Invoice ${inv.invoiceNo} marked as Paid`);
-          renderInvoices();
-        }
-      };
-
-      window.viewInvoicePdf = function (invId) {
-        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
-        if (!inv) return;
-
+      function buildTaxInvoiceHtml(inv) {
         const rowItems = parseSavedItems(inv);
         const gstRate = Number(inv.gstRate ?? 18);
         const isNonGst = gstRate === 0;
@@ -261,7 +153,7 @@
           `;
         }).join('');
 
-        document.getElementById('invoicePdfSheet').innerHTML = `
+        return `
           <div class="tax-inv-sheet">
             <div class="tax-inv-top">
               <div>
@@ -314,7 +206,7 @@
                 <tbody>
                   ${itemRowsHtml}
                   <tr class="inv-spacer-row">
-                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                    <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
                   </tr>
                   <tr class="inv-total-bar">
                     <td colspan="2" style="text-align:right;">Total</td>
@@ -370,21 +262,106 @@
             </div>
           </div>
         `;
+      }
+
+      window.setFilter = function (st, btn) {
+        activeFilter = st;
+        document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderInvoices();
+      };
+
+      window.renderInvoices = function () {
+        const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+        const list = invoices.filter(inv => {
+          const st = getStatusObj(inv);
+          if (activeFilter !== 'All' && st.key !== activeFilter) return false;
+          if (!q) return true;
+          return String(inv.invoiceNo || '').toLowerCase().includes(q) ||
+                 String(inv.clientName || '').toLowerCase().includes(q) ||
+                 String(inv.phone || '').toLowerCase().includes(q);
+        });
+
+        const tbody = document.getElementById('invoicesBody');
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No invoices match the selected filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = list.map(inv => {
+          const st = getStatusObj(inv);
+          const rowId = String(inv.id || inv.invoiceNo || '');
+          return `
+            <tr>
+              <td><strong style="color:var(--navy);">${inv.invoiceNo || inv.id}</strong></td>
+              <td>
+                <strong>${inv.clientName || '-'}</strong>
+                ${inv.phone ? `<br><span style="font-size:11px;color:#15803d;">📱 ${inv.phone}</span>` : ''}
+              </td>
+              <td>
+                <span style="font-size:11px;color:var(--text-light);">Billed: ${inv.invoiceDate || '-'}</span><br>
+                <strong style="font-size:12px;">Due: ${inv.dueDate || '-'}</strong>
+              </td>
+              <td><strong>${window.formatINR(inv.total)}</strong></td>
+              <td><span class="badge ${st.cls}">${st.label}</span></td>
+              <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-pdf-outline btn-sm" onclick="viewInvoicePdf('${rowId}')">Download PDF</button>
+                  <button type="button" class="btn btn-wa-outline btn-sm" onclick="sendInvoiceWhatsApp('${rowId}')">WhatsApp</button>
+                  ${st.key !== 'Paid' ? `<button type="button" class="btn btn-sm" onclick="markAsPaid('${rowId}')">✓ Mark Paid</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      };
+
+      window.sendInvoiceWhatsApp = function (invId) {
+        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
+        if (!inv) return;
+        const msg = [
+          `Hello ${inv.clientName || 'Client'},`,
+          `Payment reminder from *${cfg.companyName || 'Digital Whopper'}* for Invoice *${inv.invoiceNo || inv.id}*.`,
+          `Amount (Incl. GST): *${window.formatINR(inv.total)}*`,
+          `Due Date: *${inv.dueDate || 'Immediate'}*`
+        ].join('\n');
+        window.openWhatsAppDirect(inv.phone, msg);
+      };
+
+      window.markAsPaid = async function (invId) {
+        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
+        if (!inv) return;
+        const res = await window.sheetPost('updateInvoiceStatus', { id: inv.id, invoiceNo: inv.invoiceNo, status: 'Paid' }, 'Updating payment status in Google Sheets...');
+        if (res && res.ok) {
+          inv.status = 'Paid';
+          window.showToast(`Invoice ${inv.invoiceNo} marked as Paid`);
+          renderInvoices();
+        }
+      };
+
+      window.viewInvoicePdf = function (invId) {
+        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
+        if (!inv) return;
+        document.getElementById('invoicePdfSheet').innerHTML = buildTaxInvoiceHtml(inv);
         document.getElementById('invoicePdfModal').style.display = 'block';
       };
 
-      window.printModalInvoice = function () {
-        document.body.classList.add('modal-printing');
-        window.print();
-        setTimeout(() => {
-          document.body.classList.remove('modal-printing');
-        }, 300);
-      };
-
-      window.closeInvoiceModal = function () {
+     window.printModalInvoice = function () {
+  document.body.classList.add('modal-printing');
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      window.print();
+      setTimeout(function () {
         document.body.classList.remove('modal-printing');
-        document.getElementById('invoicePdfModal').style.display = 'none';
-      };
+      }, 500);
+    });
+  });
+};
+
+window.closeInvoiceModal = function () {
+  document.body.classList.remove('modal-printing');
+  document.getElementById('invoicePdfModal').style.display = 'none';
+};
 
       window.loadInvoices = async function () {
         const data = await window.sheetGetAll('Syncing invoices with Google Sheets...');
