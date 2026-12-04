@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Overview — InvoiceFlow.pro</title>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Timeline Filter Bar -->
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div class="filter-bar">
+          <span style="font-size:10px;font-weight:700;letter-spacing:0.05em;color:var(--text-light);margin-right:4px;">TIMELINE FILTER</span>
+          <span class="badge" style="background:var(--navy-soft);color:var(--navy);" id="activeFilterBadge">Showing: All Time</span>
+          <button type="button" class="chip-btn active" data-range="all" onclick="setRange('all', this)">All Time</button>
+          <button type="button" class="chip-btn" data-range="this_month" onclick="setRange('this_month', this)">This Month (Nov 2026)</button>
+          <button type="button" class="chip-btn" data-range="last_month" onclick="setRange('last_month', this)">Last Month (Oct 2026)</button>
+          <button type="button" class="chip-btn" data-range="last_7" onclick="setRange('last_7', this)">Last 7 Days</button>
+        </div>
+
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;">
+          <div class="form-group" style="margin-bottom:0;width:140px;">
+            <label for="fromDate" style="font-size:10px;letter-spacing:0.04em;">FROM DATE</label>
+            <input type="date" id="fromDate" class="input" onchange="applyCustomDates()" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;width:140px;">
+            <label for="toDate" style="font-size:10px;letter-spacing:0.04em;">TO DATE</label>
+            <input type="date" id="toDate" class="input" onchange="applyCustomDates()" />
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetFilters()">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 KPI Summary Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">TOTAL BILLED / SALES</span>
+          <span class="kpi-icon" style="background:#eef2ff;color:#1d4ed8;">₹</span>
+        </div>
+        <div class="kpi-value" id="kpiTotalSales">₹0</div>
+        <div class="kpi-foot">
+          <span class="badge badge-paid" id="kpiCollectedBadge">Collected: ₹0</span>
+          <span style="color:var(--text-light);" id="kpiScopeLabel">All Time</span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">PENDING RECEIVABLES</span>
+          <span class="kpi-icon" style="background:#fef3c7;color:#b45309;">⏳</span>
+        </div>
+        <div class="kpi-value" id="kpiPending">₹0</div>
+        <div class="kpi-foot">
+          <span style="color:var(--text-light);" id="kpiUnpaidCount">Across 0 unpaid invoices</span>
+          <a href="invoices.html" style="color:var(--navy);font-weight:700;text-decoration:none;">Collect →</a>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">OVERDUE AMOUNT</span>
+          <span class="kpi-icon" style="background:#fee2e2;color:#dc2626;">!</span>
+        </div>
+        <div class="kpi-value" id="kpiOverdueAmt" style="color:#dc2626;">₹0</div>
+        <div class="kpi-foot">
+          <span class="badge badge-overdue" id="kpiOverdueBadge">0 Overdue Invoices</span>
+          <span style="color:var(--text-light);">Needs follow-up</span>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">TOTAL INVOICES</span>
+          <span class="kpi-icon" style="background:#dcfce7;color:#15803d;">📄</span>
+        </div>
+        <div class="kpi-value" id="kpiTotalCount">0 Invoices</div>
+        <div class="kpi-foot">
+          <span class="badge badge-paid" id="kpiPaidBadge">0 Paid Cleared</span>
+          <button type="button" class="btn-outline btn-sm" style="border:none;background:transparent;color:var(--text-light);cursor:pointer;padding:0;" onclick="refreshSheetData()">↻ Sync</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Due Soon & Overdue Action Queue -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div>
+          <h2 class="card-title">Due Soon &amp; Overdue Action Queue</h2>
+          <p class="card-subtitle" style="margin-bottom:0;">Download printable PDF or send instant 1-click WhatsApp payment reminders</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-wa btn-sm" onclick="sendNextDueReminder()">Send Scheduled Reminder</button>
+          <a href="invoices.html" class="btn btn-outline btn-sm">View All Invoices →</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>INVOICE #</th>
+              <th>CLIENT &amp; WHATSAPP</th>
+              <th>INVOICE / DUE DATE</th>
+              <th>AMOUNT (INCL. GST)</th>
+              <th>STATUS</th>
+              <th>PDF &amp; WHATSAPP ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="actionQueueBody">
+            <tr><td colspan="6">Loading invoices from Google Sheets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Printable Invoice Modal -->
+    <div id="dashPdfModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.45);z-index:200;padding:18px;overflow:auto;">
+      <div class="card" style="max-width:720px;margin:20px auto;">
+        <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="color:var(--navy);">Printable A4 Tax Invoice</strong>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm" onclick="window.print()">Download / Print PDF</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeDashPdf()">Close</button>
+          </div>
+        </div>
+        <div id="dashPdfBody" class="a4-sheet"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    (function () {
+      const cfg = window.APP_CONFIG || {};
+      window.initLayout(
+        'dashboard',
+        'Dashboard Overview',
+        `Welcome back, ${cfg.companyName || 'Digital Whopper'} • ${cfg.fyLabel || 'FY 2026-27'}`
+      );
+
+      let allInvoices = [];
+      let currentRange = 'all';
+
+      function parseDateOnly(str) {
+        if (!str) return null;
+        const d = new Date(String(str).slice(0, 10) + 'T00:00:00');
+        return Number.isNaN(d.getTime()) ? null : d;
+      }
+
+      function computeStatusInfo(inv) {
+        const raw = String(inv.status || 'Pending').trim();
+        if (raw.toLowerCase() === 'paid') {
+          return { label: 'Paid', cls: 'badge-paid' };
+        }
+        const due = parseDateOnly(inv.dueDate);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (due) {
+          const diffDays = Math.round((today - due) / (1000 * 60 * 60 * 24));
+          if (diffDays > 0) {
+            return { label: `• ${diffDays} day${diffDays > 1 ? 's' : ''} overdue`, cls: 'badge-overdue', isOverdue: true };
+          }
+          if (diffDays === 0) {
+            return { label: '• Due Today', cls: 'badge-pending', isDueToday: true };
+          }
+        }
+        return { label: '• Pending', cls: 'badge-pending' };
+      }
+
+      function getFilteredInvoices() {
+        const fromVal = parseDateOnly(document.getElementById('fromDate').value);
+        const toVal = parseDateOnly(document.getElementById('toDate').value);
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+
+        return allInvoices.filter(inv => {
+          const invDate = parseDateOnly(inv.invoiceDate || inv.createdAt);
+          if (fromVal && invDate && invDate < fromVal) return false;
+          if (toVal && invDate && invDate > toVal) return false;
+
+          if (currentRange === 'all' || fromVal || toVal) return true;
+          if (!invDate) return true;
+
+          if (currentRange === 'this_month') {
+            return invDate.getFullYear() === now.getFullYear() && invDate.getMonth() === now.getMonth();
+          }
+          if (currentRange === 'last_month') {
+            const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            return invDate.getFullYear() === lm.getFullYear() && invDate.getMonth() === lm.getMonth();
+          }
+          if (currentRange === 'last_7') {
+            const diff = (now - invDate) / (1000 * 60 * 60 * 24);
+            return diff >= 0 && diff <= 7;
+          }
+          return true;
+        });
+      }
+
+      function updateFilterLabel() {
+        const fromStr = document.getElementById('fromDate').value;
+        const toStr = document.getElementById('toDate').value;
+        let text = 'All Time';
+        if (fromStr || toStr) {
+          text = `${fromStr || 'Start'} to ${toStr || 'Now'}`;
+        } else if (currentRange === 'this_month') text = 'This Month (Nov 2026)';
+        else if (currentRange === 'last_month') text = 'Last Month (Oct 2026)';
+        else if (currentRange === 'last_7') text = 'Last 7 Days';
+
+        document.getElementById('activeFilterBadge').textContent = `Showing: ${text}`;
+        document.getElementById('kpiScopeLabel').textContent = text;
+      }
+
+      window.sendInvoiceWa = function (invId) {
+        const inv = allInvoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
+        if (!inv) return;
+        const msg = [
+          `Hello ${inv.clientName || 'Client'},`,
+          `Payment reminder from *${cfg.companyName || 'Digital Whopper'}* for Invoice *${inv.invoiceNo || inv.id}*.`,
+          `Amount (Incl. GST): *${window.formatINR(inv.total)}*`,
+          `Due Date: *${inv.dueDate || 'Immediate'}*`
+        ].join('\n');
+        window.openWhatsAppDirect(inv.phone, msg);
+      };
+
+      window.sendNextDueReminder = function () {
+        const nextDue = allInvoices.find(inv => String(inv.status || '').toLowerCase() !== 'paid');
+        if (!nextDue) {
+          window.showToast('No pending invoices to remind');
+          return;
+        }
+        window.sendInvoiceWa(nextDue.id);
+      };
+
+      window.openDashPdf = function (invId) {
+        const inv = allInvoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
+        if (!inv) return;
+        let items = [];
+        try { items = JSON.parse(inv.itemsJson || '[]'); } catch (_) { items = []; }
+
+        document.getElementById('dashPdfBody').innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="a4-brand-badge">${(cfg.admin && cfg.admin.initials) || 'DW'}</span>
+                <strong style="font-size:14px;">${cfg.companyName || 'Digital Whopper'}</strong>
+              </div>
+              <div style="font-size:11px;color:var(--text-light);margin-top:4px;">${cfg.companyAddress || ''}</div>
+              <div style="font-size:11px;color:var(--text-light);">GSTIN: ${cfg.companyGstin || ''}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:700;color:var(--navy);">TAX INVOICE</div>
+              <div><strong>${inv.invoiceNo || inv.id}</strong></div>
+              <div style="font-size:11px;color:var(--text-light);">Date: ${inv.invoiceDate || '-'}</div>
+              <div style="font-size:11px;color:#dc2626;">Due: ${inv.dueDate || '-'}</div>
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <div style="font-size:10px;font-weight:700;color:var(--text-light);">BILLED TO</div>
+            <strong>${inv.clientName || '-'}</strong> ${inv.company ? `— ${inv.company}` : ''}<br>
+            <span style="color:#15803d;">${inv.phone || ''}</span>
+          </div>
+          <table style="margin-bottom:12px;">
+            <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+            <tbody>
+              ${items.length ? items.map(it => `
+                <tr>
+                  <td>${it.desc || 'Service'}</td>
+                  <td>${it.qty || 1}</td>
+                  <td>${window.formatINR(it.rate || 0)}</td>
+                  <td>${window.formatINR((it.qty || 1) * (it.rate || 0))}</td>
+                </tr>
+              `).join('') : `<tr><td>Service Retainer</td><td>1</td><td>${window.formatINR(inv.subtotal)}</td><td>${window.formatINR(inv.subtotal)}</td></tr>`}
+            </tbody>
+          </table>
+          <div style="text-align:right;">
+            <div>Subtotal: <strong>${window.formatINR(inv.subtotal)}</strong></div>
+            <div>GST (${inv.gstRate || 0}%): <strong>${window.formatINR(inv.gstAmount)}</strong></div>
+            <div style="font-size:15px;color:var(--navy);margin-top:4px;">Grand Total: <strong>${window.formatINR(inv.total)}</strong></div>
+          </div>
+        `;
+        document.getElementById('dashPdfModal').style.display = 'block';
+      };
+
+      window.closeDashPdf = function () {
+        document.getElementById('dashPdfModal').style.display = 'none';
+      };
+
+      function renderDashboard() {
+        updateFilterLabel();
+        const list = getFilteredInvoices();
+
+        let totalSales = 0;
+        let collected = 0;
+        let pendingAmt = 0;
+        let overdueAmt = 0;
+        let unpaidCount = 0;
+        let overdueCount = 0;
+        let paidCount = 0;
+
+        list.forEach(inv => {
+          const amt = Number(inv.total || 0);
+          const stInfo = computeStatusInfo(inv);
+          totalSales += amt;
+          if (stInfo.label === 'Paid') {
+            collected += amt;
+            paidCount += 1;
+          } else {
+            pendingAmt += amt;
+            unpaidCount += 1;
+            if (stInfo.isOverdue) {
+              overdueAmt += amt;
+              overdueCount += 1;
+            }
+          }
+        });
+
+        document.getElementById('kpiTotalSales').textContent = window.formatINR(totalSales);
+        document.getElementById('kpiCollectedBadge').textContent = `Collected: ${window.formatINR(collected)}`;
+        document.getElementById('kpiPending').textContent = window.formatINR(pendingAmt);
+        document.getElementById('kpiUnpaidCount').textContent = `Across ${unpaidCount} unpaid invoice${unpaidCount === 1 ? '' : 's'}`;
+        document.getElementById('kpiOverdueAmt').textContent = window.formatINR(overdueAmt);
+        document.getElementById('kpiOverdueBadge').textContent = `${overdueCount} Overdue Invoice${overdueCount === 1 ? '' : 's'}`;
+        document.getElementById('kpiTotalCount').textContent = `${list.length} Invoice${list.length === 1 ? '' : 's'}`;
+        document.getElementById('kpiPaidBadge').textContent = `${paidCount} Paid Cleared`;
+
+        const pill = document.querySelector('[data-nav-pill="invoices"]');
+        if (pill) pill.textContent = String(unpaidCount);
+
+        const queue = list.filter(inv => String(inv.status || '').toLowerCase() !== 'paid');
+        const tbody = document.getElementById('actionQueueBody');
+        if (!queue.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No due or overdue invoices in this selection.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = queue.slice(0, 8).map(inv => {
+          const stInfo = computeStatusInfo(inv);
+          return `
+            <tr>
+              <td><strong style="color:var(--navy);">${inv.invoiceNo || inv.id}</strong></td>
+              <td>
+                <strong>${inv.clientName || '-'}</strong>
+                ${inv.company ? `<br><span style="font-size:11px;color:var(--text-light);">${inv.company} • ${inv.phone || ''}</span>` : `<br><span style="font-size:11px;color:var(--text-light);">${inv.phone || ''}</span>`}
+              </td>
+              <td>
+                <span style="font-size:11px;color:var(--text-light);">Billed: ${inv.invoiceDate || '-'}</span><br>
+                <strong style="font-size:12px;">Due: ${inv.dueDate || '-'}</strong>
+              </td>
+              <td><strong>${window.formatINR(inv.total)}</strong></td>
+              <td><span class="badge ${stInfo.cls}">${stInfo.label}</span></td>
+              <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-pdf-outline btn-sm" onclick="openDashPdf('${inv.id}')">Download PDF</button>
+                  <button type="button" class="btn btn-wa-outline btn-sm" onclick="sendInvoiceWa('${inv.id}')">WhatsApp</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.setRange = function (range, btn) {
+        currentRange = range;
+        document.getElementById('fromDate').value = '';
+        document.getElementById('toDate').value = '';
+        document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderDashboard();
+      };
+
+      window.applyCustomDates = function () {
+        currentRange = 'custom';
+        document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+        renderDashboard();
+      };
+
+      window.resetFilters = function () {
+        currentRange = 'all';
+        document.getElementById('fromDate').value = '';
+        document.getElementById('toDate').value = '';
+        document.querySelectorAll('.chip-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.range === 'all');
+        });
+        renderDashboard();
+      };
+
+      window.refreshSheetData = async function () {
+        const data = await window.sheetGetAll('Syncing dashboard with Google Sheets...');
+        allInvoices = (data.invoices || []).slice().reverse();
+        renderDashboard();
+      };
+
+      window.refreshSheetData();
+    })();
+  </script>
+</body>
+</html>

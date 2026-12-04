@@ -177,9 +177,24 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
   <script>
-    (function () {
+   (function () {
       const cfg = window.APP_CONFIG || {};
-      window.initLayout('create-invoice', 'Generate Invoice', 'Create GST tax invoices with structured A4 preview and direct WhatsApp sharing');
+      const params = new URLSearchParams(window.location.search);
+      const editId = (params.get('edit') || '').trim();
+      let editingInvoice = null;
+
+      window.initLayout(
+        'create-invoice',
+        editId ? 'Edit Invoice' : 'Generate Invoice',
+        editId ? 'Modify existing invoice items, GST, or client details' : 'Create GST tax invoices with structured A4 preview and direct WhatsApp sharing'
+      );
+
+      if (editId) {
+        const headingEl = document.querySelector('.two-col-builder .card-title');
+        const submitBtn = document.querySelector('#invoiceForm button[type="submit"]');
+        if (headingEl) headingEl.textContent = 'Edit GST Tax Invoice';
+        if (submitBtn) submitBtn.textContent = '✓ Update Invoice';
+      }
 
       let clients = [];
       let items = [
@@ -201,7 +216,7 @@
         return Number(document.getElementById('gstRate').value || 0) === 0;
       }
 
-    window.fillBankForCurrentGst = function () {
+      window.fillBankForCurrentGst = function () {
         const nonGst = isNonGstSelected();
         const bank = nonGst
           ? (cfg.nonGstBankDetails || {})
@@ -222,6 +237,23 @@
         document.getElementById('bankQrUrlInput').value = bank.qrImageUrl || '';
         renderPreview();
       };
+
+      function applyBankToForm(bank, nonGst) {
+        document.getElementById('bankSectionLabel').textContent = nonGst
+          ? 'WITHOUT GST BANK & QR DETAILS (AUTO-FILLED • EDITABLE)'
+          : 'FOR GST PAYMENT (AUTO-FILLED • EDITABLE)';
+
+        document.getElementById('bankHeadingInput').value = bank.heading || '';
+        document.getElementById('bankNameInput').value = bank.bankName || '';
+        document.getElementById('bankHolderInput').value = bank.accountHolder || '';
+        document.getElementById('bankAccInput').value = bank.accountNo || '';
+        document.getElementById('bankIfscInput').value = bank.ifsc || '';
+        document.getElementById('bankMobileInput').value = bank.mobileNo || '';
+        document.getElementById('bankGstinInput').value = bank.gstin || '';
+        document.getElementById('bankUpiInput').value = bank.upiId || '';
+        document.getElementById('bankQrUrlInput').value = bank.qrImageUrl || '';
+      }
+
       function getCurrentFormBank() {
         return {
           heading: (document.getElementById('bankHeadingInput').value || '').trim(),
@@ -333,9 +365,7 @@
                 <div class="tax-inv-company">${companyName}</div>
                 <div class="tax-inv-tagline">${tagline}</div>
                 <div style="margin-top:7px;color:var(--text-muted);font-size:10.5px;">
-                  ${cfg.companyAddress || 'Malviya Nagar, Jaipur, Rajasthan'}<br>
-                 <!-- GSTIN: <strong>${cfg.companyGstin || '08AABCU9603R1ZM'}</strong>-->
-                 <!--  • Ph: ${cfg.companyPhone || ''}-->
+                  ${cfg.companyAddress || 'Malviya Nagar, Jaipur, Rajasthan'}
                 </div>
               </div>
               <div class="tax-inv-logo-box">
@@ -345,7 +375,7 @@
 
             <div class="tax-inv-box">
               <div class="tax-inv-meta-strip">
-                <!--<div>PAN: ${cfg.companyPan || 'AABCU9603R'}</div>-->
+                <div></div>
                 <div style="text-align:center;color:var(--navy);font-size:12px;">TAX INVOICE</div>
                 <div style="font-size:10px;color:var(--text-light);">ORIGINAL FOR RECIPIENT</div>
               </div>
@@ -354,7 +384,7 @@
                 <div class="tax-inv-cell-left">
                   <div style="font-weight:700;color:var(--navy);margin-bottom:5px;">Customer Detail</div>
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">M/S</span><span><strong>${cName}</strong></span></div>
-                 <div class="tax-inv-kv"><span class="tax-inv-kv-label">Address</span><span>${cAddress || '-'}</span></div>
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Address</span><span>${cAddress || '-'}</span></div>
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">Phone</span><span>${cPhone || '-'}</span></div>
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">GSTIN</span><span>${cGstin || '-'}</span></div>
                 </div>
@@ -381,7 +411,7 @@
                 <tbody>
                   ${itemRowsHtml}
                   <tr class="inv-spacer-row">
-                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                    <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
                   </tr>
                   <tr class="inv-total-bar">
                     <td colspan="2" style="text-align:right;">Total</td>
@@ -451,16 +481,65 @@
         }
       };
 
+      function populateInvoiceForEdit(inv) {
+        editingInvoice = inv;
+        document.getElementById('invoiceNo').value = inv.invoiceNo || '';
+        document.getElementById('gstRate').value = String(inv.gstRate ?? 18);
+        document.getElementById('clientName').value = inv.clientName || '';
+        document.getElementById('clientPhone').value = inv.phone || '';
+        document.getElementById('clientAddress').value = inv.address || '';
+        document.getElementById('clientGstin').value = inv.gstin || '';
+        document.getElementById('invoiceDate').value = inv.invoiceDate ? String(inv.invoiceDate).slice(0, 10) : '';
+        document.getElementById('dueDate').value = inv.dueDate ? String(inv.dueDate).slice(0, 10) : '';
+        document.getElementById('paymentNotes').value = inv.notes || '';
+
+        if (inv.clientId) {
+          document.getElementById('clientSelect').value = String(inv.clientId);
+        }
+
+        let parsedItems = [];
+        if (Array.isArray(inv.items)) {
+          parsedItems = inv.items;
+        } else if (inv.itemsJson) {
+          try {
+            const p = JSON.parse(inv.itemsJson);
+            if (Array.isArray(p)) parsedItems = p;
+          } catch (_) {}
+        }
+        if (parsedItems.length) {
+          items = parsedItems.map(it => ({
+            desc: it.desc || '',
+            qty: Number(it.qty || 1),
+            rate: Number(it.rate || 0)
+          }));
+        }
+
+        let savedBank = inv.bankDetails;
+        if (typeof savedBank === 'string') {
+          try { savedBank = JSON.parse(savedBank); } catch (_) { savedBank = null; }
+        }
+        if (savedBank && typeof savedBank === 'object') {
+          applyBankToForm(savedBank, Number(inv.gstRate ?? 18) === 0);
+        } else {
+          fillBankForCurrentGst();
+        }
+
+        renderLineItems();
+        renderPreview();
+      }
+
       async function persistInvoice() {
         const t = calcTotals();
         const selClient = clients.find(c => String(c.id) === String(document.getElementById('clientSelect').value));
         const dueVal = (document.getElementById('dueDate').value || '').trim();
+        const isEdit = Boolean(editingInvoice);
+
         const payload = {
-          id: 'INV-ID-' + Date.now(),
+          id: isEdit ? editingInvoice.id : ('INV-ID-' + Date.now()),
           invoiceNo: document.getElementById('invoiceNo').value.trim(),
-          clientId: selClient ? selClient.id : '',
+          clientId: selClient ? selClient.id : (isEdit ? (editingInvoice.clientId || '') : ''),
           clientName: document.getElementById('clientName').value.trim(),
-          company: selClient ? (selClient.company || '') : '',
+          company: selClient ? (selClient.company || '') : (isEdit ? (editingInvoice.company || '') : ''),
           phone: document.getElementById('clientPhone').value.trim(),
           invoiceDate: document.getElementById('invoiceDate').value,
           dueDate: dueVal,
@@ -468,18 +547,20 @@
           subtotal: t.subtotal,
           gstAmount: t.gstAmount,
           total: t.total,
-          status: 'Pending',
+          status: isEdit ? (editingInvoice.status || 'Pending') : 'Pending',
           itemsJson: JSON.stringify(items),
           notes: document.getElementById('paymentNotes').value.trim(),
-          createdAt: new Date().toISOString(),
+          createdAt: isEdit ? (editingInvoice.createdAt || new Date().toISOString()) : new Date().toISOString(),
           address: (document.getElementById('clientAddress').value || '').trim(),
           gstin: (document.getElementById('clientGstin').value || '').trim(),
           bankDetails: getCurrentFormBank()
         };
 
-        const res = await window.sheetPost('addInvoice', payload, 'Saving invoice to Google Sheets...');
+        const actionName = isEdit ? 'updateInvoice' : 'addInvoice';
+        const loaderMsg = isEdit ? 'Updating invoice in Google Sheets...' : 'Saving invoice to Google Sheets...';
+        const res = await window.sheetPost(actionName, payload, loaderMsg);
         if (res && res.ok) {
-          window.showToast('Invoice saved to Google Sheets!');
+          window.showToast(isEdit ? 'Invoice updated in Google Sheets!' : 'Invoice saved to Google Sheets!');
           return payload;
         }
         return null;
@@ -498,7 +579,7 @@
         if (!saved) return;
         const lines = [
           `Hello ${saved.clientName || 'Client'},`,
-          `Invoice *${saved.invoiceNo}* from *Digital Whopper* is generated.`,
+          `Invoice *${saved.invoiceNo}* from *Digital Whopper* is ${editingInvoice ? 'updated' : 'generated'}.`,
           `Grand Total: *${window.formatINR(saved.total)}*`
         ];
         if (saved.dueDate) {
@@ -510,7 +591,7 @@
       (async function init() {
         renderLineItems();
         fillBankForCurrentGst();
-        const data = await window.sheetGetAll('Loading clients...');
+        const data = await window.sheetGetAll(editId ? 'Loading invoice details...' : 'Loading clients...');
         clients = data.clients || [];
         const sel = document.getElementById('clientSelect');
         clients.forEach(c => {
@@ -519,8 +600,19 @@
           opt.textContent = `${c.name}${c.company ? ' (' + c.company + ')' : ''}`;
           sel.appendChild(opt);
         });
+
+        if (editId) {
+          const allInvs = data.invoices || [];
+          const target = allInvs.find(x => String(x.id) === editId || String(x.invoiceNo) === editId);
+          if (target) {
+            populateInvoiceForEdit(target);
+          } else {
+            window.showToast('Invoice not found for editing', true);
+          }
+        }
       })();
     })();
-  </script>
+
+</script>
 </body>
 </html>

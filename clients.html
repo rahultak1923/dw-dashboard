@@ -9,10 +9,10 @@
 <body>
   <div id="appShell" class="app-shell">
     <div class="two-col-builder">
-      <!-- Add Client Card -->
+      <!-- Add / Edit Client Card -->
       <div class="card">
-        <h2 class="card-title">Add New Client</h2>
-        <p class="card-subtitle">Save client details &amp; WhatsApp number directly to Google Sheets</p>
+        <h2 id="clientFormTitle" class="card-title">Add New Client</h2>
+        <p id="clientFormSubtitle" class="card-subtitle">Save client details &amp; WhatsApp number directly to Google Sheets</p>
 
         <form id="addClientForm">
           <div class="form-group">
@@ -43,7 +43,10 @@
               <input type="text" id="clientAddress" class="input" placeholder="Malviya Nagar, Jaipur" />
             </div>
           </div>
-          <button type="submit" class="btn" style="width:100%;">✓ Save Client to Google Sheet</button>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="submit" id="clientSubmitBtn" class="btn" style="flex:1;">✓ Save Client to Google Sheet</button>
+            <button type="button" id="cancelEditClientBtn" class="btn btn-outline" style="display:none;" onclick="cancelClientEdit()">Cancel</button>
+          </div>
         </form>
       </div>
 
@@ -52,7 +55,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div>
             <h2 class="card-title">Client Directory</h2>
-            <p class="card-subtitle" style="margin-bottom:0;">Quickly message clients on WhatsApp or create an invoice</p>
+            <p class="card-subtitle" style="margin-bottom:0;">Edit, delete, or message clients on WhatsApp</p>
           </div>
           <input type="text" id="clientSearch" class="input" style="max-width:210px;" placeholder="Search client..." oninput="renderClientsList()" />
         </div>
@@ -85,6 +88,57 @@
       window.initLayout('clients', 'All Clients', 'Manage client contacts, GSTINs, and direct WhatsApp chats');
 
       let clients = [];
+      let editingClient = null;
+
+      function setEditMode(clientObj) {
+        editingClient = clientObj;
+        const isEdit = Boolean(clientObj);
+
+        document.getElementById('clientFormTitle').textContent = isEdit ? 'Edit Client Details' : 'Add New Client';
+        document.getElementById('clientFormSubtitle').textContent = isEdit
+          ? `Updating ${clientObj.name || 'client'} in Google Sheets`
+          : 'Save client details & WhatsApp number directly to Google Sheets';
+        document.getElementById('clientSubmitBtn').textContent = isEdit ? '✓ Update Client' : '✓ Save Client to Google Sheet';
+        document.getElementById('cancelEditClientBtn').style.display = isEdit ? 'inline-flex' : 'none';
+
+        if (isEdit) {
+          document.getElementById('clientName').value = clientObj.name || '';
+          document.getElementById('clientCompany').value = clientObj.company || '';
+          document.getElementById('clientPhone').value = clientObj.phone || '';
+          document.getElementById('clientEmail').value = clientObj.email || '';
+          document.getElementById('clientGstin').value = clientObj.gstin || '';
+          document.getElementById('clientAddress').value = clientObj.address || '';
+          document.getElementById('clientName').focus();
+        } else {
+          document.getElementById('addClientForm').reset();
+        }
+      }
+
+      window.editClient = function (id) {
+        const found = clients.find(c => String(c.id) === String(id));
+        if (!found) return;
+        setEditMode(found);
+      };
+
+      window.cancelClientEdit = function () {
+        setEditMode(null);
+      };
+
+      window.deleteClient = async function (id) {
+        const found = clients.find(c => String(c.id) === String(id));
+        if (!found) return;
+        if (!window.confirm(`Delete client "${found.name || id}" permanently from Google Sheets?`)) return;
+
+        const res = await window.sheetPost('deleteClient', { id: found.id }, 'Deleting client from Google Sheets...');
+        if (res && res.ok) {
+          clients = clients.filter(c => String(c.id) !== String(found.id));
+          if (editingClient && String(editingClient.id) === String(found.id)) {
+            setEditMode(null);
+          }
+          renderClientsList();
+          window.showToast('Client deleted from Google Sheets');
+        }
+      };
 
       window.renderClientsList = function () {
         const q = (document.getElementById('clientSearch').value || '').toLowerCase().trim();
@@ -92,7 +146,8 @@
           if (!q) return true;
           return String(c.name || '').toLowerCase().includes(q) ||
                  String(c.company || '').toLowerCase().includes(q) ||
-                 String(c.phone || '').toLowerCase().includes(q);
+                 String(c.phone || '').toLowerCase().includes(q) ||
+                 String(c.gstin || '').toLowerCase().includes(q);
         });
 
         const tbody = document.getElementById('clientsBody');
@@ -110,7 +165,11 @@
             <td>${c.phone || '-'}</td>
             <td>${c.gstin || '-'}</td>
             <td>
-              <button type="button" class="btn btn-wa-outline btn-sm" onclick="messageClient('${c.id}')">WhatsApp</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="editClient('${c.id}')">✎ Edit</button>
+                <button type="button" class="btn btn-wa-outline btn-sm" onclick="messageClient('${c.id}')">WhatsApp</button>
+                <button type="button" class="btn btn-pdf-outline btn-sm" onclick="deleteClient('${c.id}')">🗑 Delete</button>
+              </div>
             </td>
           </tr>
         `).join('');
@@ -125,23 +184,33 @@
 
       document.getElementById('addClientForm').addEventListener('submit', async function (e) {
         e.preventDefault();
+        const isEdit = Boolean(editingClient);
         const payload = {
-          id: 'CLT-' + Date.now(),
+          id: isEdit ? editingClient.id : ('CLT-' + Date.now()),
           name: document.getElementById('clientName').value.trim(),
           company: document.getElementById('clientCompany').value.trim(),
           phone: document.getElementById('clientPhone').value.trim(),
           email: document.getElementById('clientEmail').value.trim(),
           gstin: document.getElementById('clientGstin').value.trim(),
           address: document.getElementById('clientAddress').value.trim(),
-          createdAt: new Date().toISOString()
+          createdAt: isEdit ? (editingClient.createdAt || new Date().toISOString()) : new Date().toISOString()
         };
 
-        const res = await window.sheetPost('addClient', payload, 'Saving client to Google Sheets...');
+        const actionName = isEdit ? 'updateClient' : 'addClient';
+        const loaderMsg = isEdit ? 'Updating client in Google Sheets...' : 'Saving client to Google Sheets...';
+        const res = await window.sheetPost(actionName, payload, loaderMsg);
         if (res && res.ok) {
-          clients.unshift(payload);
+          if (isEdit) {
+            const idx = clients.findIndex(x => String(x.id) === String(editingClient.id));
+            if (idx !== -1) clients[idx] = payload;
+            setEditMode(null);
+            window.showToast('Client updated in Google Sheets!');
+          } else {
+            clients.unshift(payload);
+            document.getElementById('addClientForm').reset();
+            window.showToast('Client saved to Google Sheets!');
+          }
           renderClientsList();
-          document.getElementById('addClientForm').reset();
-          window.showToast('Client saved to Google Sheets!');
         }
       });
 

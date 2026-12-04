@@ -5,6 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>All Invoices &amp; Dues — InvoiceFlow.pro</title>
   <link rel="stylesheet" href="assets/css/style.css" />
+  <style>
+    @media print {
+      body.modal-printing .main-area > .content-container > .card:first-child,
+      body.modal-printing #invoicePdfModal .no-print {
+        display: none !important;
+      }
+
+      body.modal-printing #invoicePdfModal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+
+      body.modal-printing #invoicePdfModal > .card {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -12,7 +38,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
         <div>
           <h2 class="card-title">All Invoices &amp; Pending Dues</h2>
-          <p class="card-subtitle" style="margin-bottom:0;">Filter by payment status, download printable PDFs, mark paid, or message on WhatsApp</p>
+          <p class="card-subtitle" style="margin-bottom:0;">Filter by payment status, edit, delete, download printable PDFs, mark paid, or message on WhatsApp</p>
         </div>
         <div class="filter-bar">
           <button type="button" class="chip-btn active" onclick="setFilter('All', this)">All</button>
@@ -49,7 +75,7 @@
         <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <strong style="color:var(--navy);">Printable A4 Tax Invoice</strong>
           <div style="display:flex;gap:8px;">
-           <button type="button" class="btn btn-sm" onclick="printModalInvoice()">Download / Print PDF</button>
+            <button type="button" class="btn btn-sm" onclick="printModalInvoice()">Download / Print PDF</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="closeInvoiceModal()">Close</button>
           </div>
         </div>
@@ -68,6 +94,11 @@
 
       let invoices = [];
       let activeFilter = 'All';
+
+      function formatCleanDate(val) {
+        if (!val) return '-';
+        return String(val).slice(0, 10);
+      }
 
       function getStatusObj(inv) {
         const raw = String(inv.status || 'Pending').trim();
@@ -185,8 +216,8 @@
                 </div>
                 <div class="tax-inv-cell-right">
                   <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice No.</span><span><strong>${inv.invoiceNo || inv.id || '-'}</strong></span></div>
-                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice Date</span><span>${inv.invoiceDate || '-'}</span></div>
-                  ${inv.dueDate ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Due Date</span><span style="color:#dc2626;font-weight:700;">${inv.dueDate}</span></div>` : ''}
+                  <div class="tax-inv-kv"><span class="tax-inv-kv-label">Invoice Date</span><span>${formatCleanDate(inv.invoiceDate)}</span></div>
+                  ${inv.dueDate ? `<div class="tax-inv-kv"><span class="tax-inv-kv-label">Due Date</span><span style="color:#dc2626;font-weight:700;">${formatCleanDate(inv.dueDate)}</span></div>` : ''}
                 </div>
               </div>
 
@@ -299,16 +330,18 @@
                 ${inv.phone ? `<br><span style="font-size:11px;color:#15803d;">📱 ${inv.phone}</span>` : ''}
               </td>
               <td>
-                <span style="font-size:11px;color:var(--text-light);">Billed: ${inv.invoiceDate || '-'}</span><br>
-                <strong style="font-size:12px;">Due: ${inv.dueDate || '-'}</strong>
+                <span style="font-size:11px;color:var(--text-light);">Billed: ${formatCleanDate(inv.invoiceDate)}</span><br>
+                <strong style="font-size:12px;">Due: ${formatCleanDate(inv.dueDate)}</strong>
               </td>
               <td><strong>${window.formatINR(inv.total)}</strong></td>
               <td><span class="badge ${st.cls}">${st.label}</span></td>
               <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <a href="create-invoice.html?edit=${encodeURIComponent(rowId)}" class="btn btn-outline btn-sm">✎ Edit</a>
                   <button type="button" class="btn btn-pdf-outline btn-sm" onclick="viewInvoicePdf('${rowId}')">Download PDF</button>
                   <button type="button" class="btn btn-wa-outline btn-sm" onclick="sendInvoiceWhatsApp('${rowId}')">WhatsApp</button>
                   ${st.key !== 'Paid' ? `<button type="button" class="btn btn-sm" onclick="markAsPaid('${rowId}')">✓ Mark Paid</button>` : ''}
+                  <button type="button" class="btn btn-pdf-outline btn-sm" onclick="deleteInvoice('${rowId}')">🗑 Delete</button>
                 </div>
               </td>
             </tr>
@@ -323,7 +356,7 @@
           `Hello ${inv.clientName || 'Client'},`,
           `Payment reminder from *${cfg.companyName || 'Digital Whopper'}* for Invoice *${inv.invoiceNo || inv.id}*.`,
           `Amount (Incl. GST): *${window.formatINR(inv.total)}*`,
-          `Due Date: *${inv.dueDate || 'Immediate'}*`
+          `Due Date: *${inv.dueDate ? formatCleanDate(inv.dueDate) : 'Immediate'}*`
         ].join('\n');
         window.openWhatsAppDirect(inv.phone, msg);
       };
@@ -339,6 +372,20 @@
         }
       };
 
+      window.deleteInvoice = async function (invId) {
+        const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
+        if (!inv) return;
+        const label = inv.invoiceNo || inv.id;
+        if (!window.confirm(`Delete invoice "${label}" permanently from Google Sheets?`)) return;
+
+        const res = await window.sheetPost('deleteInvoice', { id: inv.id, invoiceNo: inv.invoiceNo }, 'Deleting invoice from Google Sheets...');
+        if (res && res.ok) {
+          invoices = invoices.filter(x => String(x.id) !== String(inv.id) && String(x.invoiceNo) !== String(inv.invoiceNo));
+          window.showToast(`Invoice ${label} deleted`);
+          renderInvoices();
+        }
+      };
+
       window.viewInvoicePdf = function (invId) {
         const inv = invoices.find(x => String(x.id) === String(invId) || String(x.invoiceNo) === String(invId));
         if (!inv) return;
@@ -346,22 +393,26 @@
         document.getElementById('invoicePdfModal').style.display = 'block';
       };
 
-     window.printModalInvoice = function () {
-  document.body.classList.add('modal-printing');
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () {
-      window.print();
-      setTimeout(function () {
+      function cleanupModalPrint() {
         document.body.classList.remove('modal-printing');
-      }, 500);
-    });
-  });
-};
+        window.removeEventListener('afterprint', cleanupModalPrint);
+      }
 
-window.closeInvoiceModal = function () {
-  document.body.classList.remove('modal-printing');
-  document.getElementById('invoicePdfModal').style.display = 'none';
-};
+      window.printModalInvoice = function () {
+        document.body.classList.add('modal-printing');
+        window.addEventListener('afterprint', cleanupModalPrint);
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            window.print();
+            setTimeout(cleanupModalPrint, 2000);
+          });
+        });
+      };
+
+      window.closeInvoiceModal = function () {
+        cleanupModalPrint();
+        document.getElementById('invoicePdfModal').style.display = 'none';
+      };
 
       window.loadInvoices = async function () {
         const data = await window.sheetGetAll('Syncing invoices with Google Sheets...');
