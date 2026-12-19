@@ -34,7 +34,7 @@ bankDetails: {
     heading: 'For GST PAYMENT',
     bankName: 'INDUSIND BANK',
     branch: 'Jaipur',
-    accountHolder: 'Zoya Afrein',
+    accountHolder: 'Digital Whopper',
     mobileNo: '9929037873',
     accountNo: '259929037873',
     ifsc: 'INDB0000279',
